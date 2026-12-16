@@ -36,7 +36,7 @@ Fastmail/Proton Bridge equivalents; troubleshooting table.
   fixed PdfPig word-box line reconstruction + total-label lookbehind (+regression test) →
   re-smoke: vendor `HTMLMART STORE`, total **42.50** from the rendered PDF. Smoke vault deleted.
 
-**Commit:** `feat(email): …` *(hash filled in the follow-up docs commit — see git log)*
+**Commit:** `f5d3559` `feat(email): .eml ingestion with attachment filing, WebView2 HTML archive, Message-ID dedupe and in-app Gmail help (Sprint 4)` — pushed to `main` (this hash-fill is the follow-up docs commit).
 
 ---
 
