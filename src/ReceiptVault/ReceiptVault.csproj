@@ -5,6 +5,7 @@
     <ProjectReference Include="..\ReceiptVault.Store\ReceiptVault.Store.csproj" />
     <ProjectReference Include="..\ReceiptVault.Extraction\ReceiptVault.Extraction.csproj" />
     <ProjectReference Include="..\ReceiptVault.Ingestion\ReceiptVault.Ingestion.csproj" />
+    <ProjectReference Include="..\ReceiptVault.Ai\ReceiptVault.Ai.csproj" />
   </ItemGroup>
 
   <ItemGroup>

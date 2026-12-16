@@ -17,7 +17,8 @@ public sealed class InboxProcessor(
     VaultPaths paths,
     IDocumentStore store,
     ITextExtractionService extraction,
-    ILogger<InboxProcessor> logger) : IDisposable
+    ILogger<InboxProcessor> logger,
+    EnrichmentProcessor? enrichment = null) : IDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -87,6 +88,12 @@ public sealed class InboxProcessor(
         var target = ResolveCollision(Path.Combine(archiveDir, fileName), extension);
         fileName = Path.GetFileName(target);
 
+        // Reliability markers for the enrichment merger: a missing regex date/total
+        // means the stored value is a fallback (file date / null), not a regex match.
+        var initialFlags = new List<string>();
+        if (fields.PurchaseDate is null) initialFlags.Add("date_missing");
+        if (fields.TotalAmount is null) initialFlags.Add("total_missing");
+
         var record = new DocumentRecord
         {
             FileHash = hash,
@@ -97,9 +104,12 @@ public sealed class InboxProcessor(
             Currency = fields.Currency,
             Category = "Other",
             DocType = "receipt",
+            // Default return window (+30 days); AI enrichment may refine deadlines in Sprint 2+.
+            ReturnExpires = date.AddDays(30),
             ItemsSummary = fields.ItemsSummary,
             RawOcrText = extracted.Text,
             NeedsReview = true,
+            ReviewFlags = initialFlags.Count > 0 ? string.Join(";", initialFlags) : null,
             SourceType = "file",
         };
 
@@ -107,6 +117,8 @@ public sealed class InboxProcessor(
         try
         {
             store.Insert(record);
+            store.EnqueueEnrichment(record.Id);
+            enrichment?.TriggerBackgroundDrain();
         }
         catch (Exception ex)
         {

@@ -1,6 +1,7 @@
 ﻿using System.IO;
 using System.Windows;
 using Microsoft.Extensions.Logging;
+using ReceiptVault.Ai;
 using ReceiptVault.Core;
 using ReceiptVault.Extraction;
 using ReceiptVault.Ingestion;
@@ -18,6 +19,7 @@ public partial class App : Application
 {
     private InboxWatcherService? _watcher;
     private InboxProcessor? _processor;
+    private EnrichmentProcessor? _enrichment;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -41,10 +43,18 @@ public partial class App : Application
 
             var paths = new VaultPaths();
             var store = new SqliteDocumentStore(paths, factory.CreateLogger<SqliteDocumentStore>());
+
+            // Local AI (optional): if Ollama is down, enrichment simply queues for the next drain.
+            var ollamaOptions = new OllamaOptions(
+                BaseUrl: Environment.GetEnvironmentVariable("RECEIPTVAULT_OLLAMA_URL") ?? "http://localhost:11434",
+                Model: Environment.GetEnvironmentVariable("RECEIPTVAULT_OLLAMA_MODEL") ?? "llama3.1:8b");
+            var ai = new OllamaClient(ollamaOptions, factory.CreateLogger<OllamaClient>());
+            _enrichment = new EnrichmentProcessor(store, ai, factory.CreateLogger<EnrichmentProcessor>());
+
             var extraction = new TextExtractionService(factory.CreateLogger<TextExtractionService>());
-            _processor = new InboxProcessor(paths, store, extraction, factory.CreateLogger<InboxProcessor>());
+            _processor = new InboxProcessor(paths, store, extraction, factory.CreateLogger<InboxProcessor>(), _enrichment);
             _watcher = new InboxWatcherService(paths, _processor, factory.CreateLogger<InboxWatcherService>());
-            var viewModel = new MainViewModel(paths, store, _watcher, factory.CreateLogger<MainViewModel>());
+            var viewModel = new MainViewModel(paths, store, _watcher, _enrichment, factory.CreateLogger<MainViewModel>());
 
             var window = new MainWindow(viewModel);
             MainWindow = window;
@@ -63,6 +73,7 @@ public partial class App : Application
     {
         _watcher?.Dispose();
         _processor?.Dispose();
+        _enrichment?.Dispose();
         Log.CloseAndFlush();
         base.OnExit(e);
     }

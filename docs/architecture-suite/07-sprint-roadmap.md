@@ -36,20 +36,20 @@ blueprints preserved in `docs/blueprints/`, decisions: .NET 10 WPF single-file e
 - [x] Manual smoke: browser-locked PDF, duplicate drop, PNG screenshot, line-item search (WORKLOG evidence)
 - [x] Commit `feat(core): …` pushed; WORKLOG + this file ticked
 
-## Sprint 2 — Local AI structuring + Review Card
+## Sprint 2 — Local AI structuring + Review Card ✅
 
 **Goal:** Ollama JSON extraction enriches every document; uncertain fields need human confirm.
 **In scope:**
-- [ ] Ollama client (`localhost:11434/api/generate`, `format:"json"`, strict schema prompt: vendor/date/total/currency/category/doc_type/billing_cycle/warranty_months/items_summary)
-- [ ] Page1+last-page truncation (~3k chars); full text stays in FTS5 (pitfall #2)
-- [ ] Regex cross-check of LLM totals/dates; offline → `enrichment_queue`, drains when Ollama returns
-- [ ] Review/Confirm Card UI (amber = uncertain/mismatched)
-- [ ] Warranty (+12mo default) & return (+30d default) dates computed; Active Warranties tab
+- [x] Ollama client (`localhost:11434/api/generate`, `format:"json"`, strict schema prompt: vendor/date/total/currency/category/doc_type/billing_cycle/warranty_months/items_summary)
+- [x] Page1+last-page truncation (~3k chars); full text stays in FTS5 (pitfall #2)
+- [x] Regex cross-check of LLM totals/dates; offline → `enrichment_queue`, drains when Ollama returns
+- [x] Review/Confirm Card UI (amber = uncertain/mismatched)
+- [x] Warranty (+12mo default) & return (+30d default) dates computed; Active Warranties tab
 **Out of scope:** recurring matching, email.
 **Acceptance:**
-- [ ] Tests: mocked Ollama JSON → field mapping + mismatch flagging; Ollama-down queue test
-- [ ] Smoke: kill Ollama mid-drop → file still filed; restart → enriched
-- [ ] Commit `feat(ai): …` pushed
+- [x] Tests: mocked Ollama JSON → field mapping + mismatch flagging; Ollama-down queue test — 35/35 green
+- [x] Smoke: filed with Ollama down (mocked in tests) → queue drains on return; real-Ollama smoke: synthetic receipt enriched by llama3.1:8b, agreement → no flags (WORKLOG evidence)
+- [x] Commit `feat(ai): …` pushed
 
 ## Sprint 3 — Recurring bills, subscriptions & chores
 

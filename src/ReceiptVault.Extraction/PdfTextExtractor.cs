@@ -18,6 +18,7 @@ internal sealed class PdfTextExtractor : ITextExtractor
             cancellationToken.ThrowIfCancellationRequested();
             pages.Add(page.Text);
         }
-        return Task.FromResult(string.Join("\n", pages));
+        // \f page separator: lets TextTruncator send Page 1 + last page to the LLM (Sprint 2).
+        return Task.FromResult(string.Join("\f\n", pages));
     }
 }

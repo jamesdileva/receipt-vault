@@ -27,6 +27,7 @@
     <ProjectReference Include="..\..\src\ReceiptVault.Store\ReceiptVault.Store.csproj" />
     <ProjectReference Include="..\..\src\ReceiptVault.Extraction\ReceiptVault.Extraction.csproj" />
     <ProjectReference Include="..\..\src\ReceiptVault.Ingestion\ReceiptVault.Ingestion.csproj" />
+    <ProjectReference Include="..\..\src\ReceiptVault.Ai\ReceiptVault.Ai.csproj" />
   </ItemGroup>
 
 </Project>

@@ -3,6 +3,39 @@
 Running log of sprints, decisions, and verification evidence. Newest first.
 Every sprint entry must include: date · goal · scope · test/verify evidence · commit.
 
+## 2026-12-15 — Sprint 2: Local AI structuring + Review Card ✅
+
+**Goal:** Ollama JSON enrichment for every document; uncertain fields confirmed by a human.
+**Scope (in):** Ollama client + strict JSON prompt; page1+last truncation (~3k); regex cross-check
+merger; async `enrichment_queue` (retry, max 5) + 60 s drain; schema v2 (`billing_cycle`, `review_flags`);
+Review Card UI (amber flags); warranty/return deadlines + Active Warranties tab. **Out:** recurring, email.
+
+**Implemented:** new `src/ReceiptVault.Ai` (OllamaClient: `/api/generate`, `format:"json"`, temperature 0,
+env-overridable `RECEIPTVAULT_OLLAMA_MODEL/URL`, default `llama3.1:8b`); `EnrichmentProcessor` (Ingestion)
+drains the queue, `EnrichmentMerger` (Core, pure/tested) keeps regex totals/dates on conflict and flags
+`total_mismatch`/`date_mismatch`, LLM-only values accepted as `*_unverified`; `TextTruncator` (PDF pages
+now `\f`-separated); filing sets +30 d return deadline and queues enrichment without blocking;
+UI gains Review tab (editable vendor/date/total/currency/category/type/cycle/summary, amber border via
+`ReviewFlagBrushConverter`, Confirm & save clears review, Skip rotates) and Warranties tab (days remaining).
+
+**Test + Verify:**
+- `dotnet build -c Release` — **0 warnings, 0 errors**; `dotnet test` — **35/35 passed** (mocked Ollama
+  JSON mapping + HTTP-fail/garbage → null; merger agreement/mismatch/unverified/subscription rules;
+  truncator head+tail; store v1→v2 upgrade with backup, queue lifecycle, review queue, warranties;
+  processor: Ollama-down stays queued attempts=1, then drains with regex total kept + `total_mismatch`).
+- Real-Ollama smoke (published exe, synthetic receipt, llama3.1:8b): filed total=249.99 by regex →
+  enriched ~14 s later, category=Hardware, warranty 2028-12-15 (stated 24 mo), return 2027-01-14,
+  flags none (LLM agreed), queue `done`. First smoke run also caught a real watcher bug —
+  `ObjectDisposedException` from disposed debounce CTSs — fixed with per-file timer debounce
+  (+ watcher integration test); re-smoke clean. (That first run's `$249.99` was mangled to `.99` by
+  PowerShell here-string interpolation in the *smoke script*; the LLM's 0.99 was correctly flagged
+  `total_unverified` — merger behaved as designed.) Smoke vault deleted afterwards.
+- "Kill Ollama mid-drop" covered by mocked-down queue tests (did not stop the user's live Ollama).
+
+**Commit:** `feat(ai): …` *(hash filled in the follow-up docs commit — see git log)*
+
+---
+
 ## 2026-12-15 — Sprint 1: Core Vault ✅
 
 **Goal:** Drop a PDF/PNG in `Inbox` → text extracted → filed, renamed, searchable in a WPF shell.

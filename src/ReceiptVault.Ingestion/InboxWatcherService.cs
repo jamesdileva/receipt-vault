@@ -19,7 +19,7 @@ public sealed class InboxWatcherService(
         ".tmp", ".crdownload", ".download", ".part", ".partial", ".swp", ".opdownload",
     };
 
-    private readonly ConcurrentDictionary<string, CancellationTokenSource> _pending = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, System.Threading.Timer> _pending = new(StringComparer.OrdinalIgnoreCase);
     private FileSystemWatcher? _watcher;
 
     /// <summary>Raised (on a thread-pool thread) for every processed file.</summary>
@@ -88,50 +88,48 @@ public sealed class InboxWatcherService(
     {
         if (!IsCandidate(path)) return;
 
-        var cts = new CancellationTokenSource();
-        var previous = _pending.AddOrUpdate(path, cts, (_, old) =>
-        {
-            old.Cancel();
-            old.Dispose();
-            return cts;
-        });
+        // Debounce with a per-file timer: each new event resets the 500 ms countdown
+        // (browsers still writing the file fire Created before we're allowed to read).
+        // Timer-based (not CancellationTokenSource) so a superseded schedule can never
+        // touch a disposed token — a race the CTS version hit in the Sprint 2 smoke test.
+        var timer = _pending.GetOrAdd(path, p => new System.Threading.Timer(
+            async _ =>
+            {
+                _pending.TryRemove(p, out var self);
+                self?.Dispose();
+                await RunAsync(p);
+            }, path, Timeout.Infinite, Timeout.Infinite));
+        timer.Change(500, Timeout.Infinite);
+    }
 
-        _ = Task.Run(async () =>
+    private async Task RunAsync(string path)
+    {
+        try
         {
-            try
-            {
-                // Debounce: browsers still writing the file fire Created before we're allowed to read.
-                await Task.Delay(500, cts.Token);
-                var result = await processor.ProcessAsync(path, cts.Token);
-                ResultReceived?.Invoke(result);
-            }
-            catch (OperationCanceledException) { /* superseded by a newer event for this path */ }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Ingestion failed for {File}", Path.GetFileName(path));
-                StatusChanged?.Invoke($"Error processing {Path.GetFileName(path)}: {ex.Message}");
-            }
-            finally
-            {
-                _pending.TryRemove(KeyValuePair.Create(path, cts));
-                if (_pending.TryGetValue(path, out var current) && current == cts) cts.Dispose();
-            }
-        });
+            if (!File.Exists(path)) return;
+            var result = await processor.ProcessAsync(path);
+            ResultReceived?.Invoke(result);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Ingestion failed for {File}", Path.GetFileName(path));
+            StatusChanged?.Invoke($"Error processing {Path.GetFileName(path)}: {ex.Message}");
+        }
     }
 
     private void Cancel(string path)
     {
-        if (_pending.TryRemove(path, out var cts))
+        if (_pending.TryRemove(path, out var timer))
         {
-            cts.Cancel();
-            cts.Dispose();
+            timer.Change(Timeout.Infinite, Timeout.Infinite);
+            timer.Dispose();
         }
     }
 
     public void Dispose()
     {
         _watcher?.Dispose();
-        foreach (var cts in _pending.Values) { cts.Cancel(); cts.Dispose(); }
+        foreach (var timer in _pending.Values) timer.Dispose();
         _pending.Clear();
     }
 }

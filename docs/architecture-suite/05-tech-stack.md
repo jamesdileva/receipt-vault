@@ -36,6 +36,9 @@
 | 2026-12-15 | Windows projects use platform-versioned TFM `net10.0-windows10.0.26100.0` | Plain `net10.0-windows` library gets no WinRT projections (`Windows.Media.Ocr` unavailable); versioned TFM enables them |
 | 2026-12-15 | `Ingestion` depends on `Core` interfaces only; the WPF app composes Store/Extraction | Avoids net10.0 → net10.0-windows reference incompatibility; pipeline stays testable headless |
 | 2026-12-15 | PdfPig pinned to `1.7.0-custom-5` | Current published build compatible with net10.0 (1.6.0 restores as incompatible) |
+| 2026-12-15 | Enrichment is async via `enrichment_queue`; regex wins total/date conflicts (`EnrichmentMerger`), LLM-only values flagged `*_unverified` | Filing never blocks on the LLM; deterministic-before-clever with Review Card as the human backstop |
+| 2026-12-15 | Schema v2 adds `documents.billing_cycle` + `review_flags`; default Ollama model `llama3.1:8b` (env `RECEIPTVAULT_OLLAMA_MODEL` / `RECEIPTVAULT_OLLAMA_URL` override) | Billing cycle has no v1 home; Review Card needs persisted uncertainty; installed-model default that actually resolves |
+| 2026-12-15 | Watcher debounce uses per-file `Timer`s, not `CancellationTokenSource` | Sprint 2 smoke hit `ObjectDisposedException` racing disposed CTS tokens; timers reset cleanly per event |
 
 ## Dependency policy
 

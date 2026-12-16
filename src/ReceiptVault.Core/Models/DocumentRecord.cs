@@ -21,6 +21,15 @@ public sealed class DocumentRecord
     public string RawOcrText { get; set; } = string.Empty;
     public bool NeedsReview { get; set; } = true;
     public string SourceType { get; set; } = "file";
+    /// <summary>Monthly | Quarterly | Yearly — set by AI enrichment / Review Card (Sprint 2, schema v2).</summary>
+    public string? BillingCycle { get; set; }
+
+    /// <summary>
+    /// Semicolon-separated uncertainty flags for the Review Card, e.g.
+    /// <c>total_mismatch;date_unverified</c>. Empty/null means nothing flagged.
+    /// </summary>
+    public string? ReviewFlags { get; set; }
+
     public string? EmailMessageId { get; set; }
     public string? EmailSubject { get; set; }
     public DateTime CreatedAt { get; set; }

@@ -15,7 +15,7 @@ namespace ReceiptVault.Store;
 /// </summary>
 public sealed partial class SqliteDocumentStore(VaultPaths paths, ILogger<SqliteDocumentStore> logger) : IDocumentStore
 {
-    public const int LatestVersion = 1;
+    public const int LatestVersion = 2;
 
     private const string SchemaV1 = """
         CREATE TABLE IF NOT EXISTS documents (
@@ -71,6 +71,12 @@ public sealed partial class SqliteDocumentStore(VaultPaths paths, ILogger<Sqlite
         );
         """;
 
+    // v1 -> v2 (Sprint 2): AI billing cycle + Review Card uncertainty flags.
+    private const string SchemaV2 = """
+        ALTER TABLE documents ADD COLUMN billing_cycle TEXT;
+        ALTER TABLE documents ADD COLUMN review_flags TEXT;
+        """;
+
     public void Initialize()
     {
         paths.EnsureCreated();
@@ -96,7 +102,8 @@ public sealed partial class SqliteDocumentStore(VaultPaths paths, ILogger<Sqlite
         using (var cmd = conn.CreateCommand())
         {
             cmd.Transaction = tx;
-            cmd.CommandText = SchemaV1;
+            // Sequential migrations: v0 creates the base schema, then each step upgrades in place.
+            cmd.CommandText = (version == 0 ? SchemaV1 + SchemaV2 : SchemaV2);
             cmd.ExecuteNonQuery();
         }
         using (var cmd = conn.CreateCommand())
@@ -131,11 +138,13 @@ public sealed partial class SqliteDocumentStore(VaultPaths paths, ILogger<Sqlite
                 INSERT INTO documents
                     (file_hash, relative_path, vendor, purchase_date, total_amount, currency,
                      category, doc_type, warranty_expires, return_expires, items_summary,
-                     raw_ocr_text, needs_review, source_type, email_message_id, email_subject)
+                     raw_ocr_text, needs_review, source_type, email_message_id, email_subject,
+                     billing_cycle, review_flags)
                 VALUES
                     ($hash, $path, $vendor, $date, $total, $currency,
                      $category, $docType, $warranty, $returnBy, $summary,
-                     $raw, $review, $source, $emailId, $emailSubject);
+                     $raw, $review, $source, $emailId, $emailSubject,
+                     $billingCycle, $reviewFlags);
                 """;
             cmd.Parameters.AddWithValue("$hash", document.FileHash);
             cmd.Parameters.AddWithValue("$path", document.RelativePath);
@@ -153,6 +162,8 @@ public sealed partial class SqliteDocumentStore(VaultPaths paths, ILogger<Sqlite
             cmd.Parameters.AddWithValue("$source", document.SourceType);
             cmd.Parameters.AddWithValue("$emailId", (object?)document.EmailMessageId ?? DBNull.Value);
             cmd.Parameters.AddWithValue("$emailSubject", (object?)document.EmailSubject ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$billingCycle", (object?)document.BillingCycle ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$reviewFlags", (object?)document.ReviewFlags ?? DBNull.Value);
             cmd.ExecuteNonQuery();
         }
 
@@ -246,6 +257,154 @@ public sealed partial class SqliteDocumentStore(VaultPaths paths, ILogger<Sqlite
         return Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
     }
 
+    public DocumentRecord? GetById(long id)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT * FROM documents WHERE id = $id LIMIT 1;";
+        cmd.Parameters.AddWithValue("$id", id);
+        using var reader = cmd.ExecuteReader();
+        return reader.Read() ? ReadDocument(reader) : null;
+    }
+
+    public void EnqueueEnrichment(long documentId)
+    {
+        ExecuteNonQuery("""
+            INSERT INTO enrichment_queue (document_id, status, attempts)
+            SELECT $id, 'pending', 0
+            WHERE NOT EXISTS (
+                SELECT 1 FROM enrichment_queue WHERE document_id = $id AND status = 'pending');
+            """, ("$id", documentId));
+    }
+
+    public IReadOnlyList<long> GetPendingEnrichmentIds(int limit = 20)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT document_id FROM enrichment_queue
+            WHERE status = 'pending' ORDER BY attempts ASC, id ASC LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", limit);
+        var ids = new List<long>();
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read()) ids.Add(reader.GetInt64(0));
+        return ids;
+    }
+
+    public void CompleteEnrichment(long documentId) => UpdateQueueRow(documentId, "done");
+
+    public void FailEnrichment(long documentId, bool exhausted) =>
+        UpdateQueueRow(documentId, exhausted ? "failed" : "pending");
+
+    public int GetEnrichmentAttempts(long documentId)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT attempts FROM enrichment_queue
+            WHERE document_id = $id AND status = 'pending' ORDER BY id ASC LIMIT 1;
+            """;
+        cmd.Parameters.AddWithValue("$id", documentId);
+        var result = cmd.ExecuteScalar();
+        return result is null ? 0 : Convert.ToInt32(result, CultureInfo.InvariantCulture);
+    }
+
+    public void UpdateDocumentFields(long id, DocumentFieldUpdate update)
+    {
+        using var conn = OpenConnection();
+        using var tx = conn.BeginTransaction();
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText = """
+                UPDATE documents SET
+                    vendor = $vendor, purchase_date = $date, total_amount = $total,
+                    currency = $currency, category = $category, doc_type = $docType,
+                    billing_cycle = $billingCycle, warranty_expires = $warranty,
+                    return_expires = $returnBy, items_summary = $summary,
+                    needs_review = $review, review_flags = $flags
+                WHERE id = $id;
+                """;
+            cmd.Parameters.AddWithValue("$id", id);
+            cmd.Parameters.AddWithValue("$vendor", update.Vendor);
+            cmd.Parameters.AddWithValue("$date", FormatDate(update.PurchaseDate));
+            cmd.Parameters.AddWithValue("$total", update.TotalAmount is { } t ? (object)(double)t : DBNull.Value);
+            cmd.Parameters.AddWithValue("$currency", update.Currency);
+            cmd.Parameters.AddWithValue("$category", (object?)update.Category ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$docType", (object?)update.DocType ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$billingCycle", (object?)update.BillingCycle ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$warranty", FormatDate(update.WarrantyExpires));
+            cmd.Parameters.AddWithValue("$returnBy", FormatDate(update.ReturnExpires));
+            cmd.Parameters.AddWithValue("$summary", (object?)update.ItemsSummary ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$review", update.NeedsReview ? 1 : 0);
+            cmd.Parameters.AddWithValue("$flags", (object?)update.ReviewFlags ?? DBNull.Value);
+            cmd.ExecuteNonQuery();
+        }
+
+        // Keep the external-content FTS5 index in step with vendor/summary edits.
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText = "INSERT INTO documents_fts(documents_fts) VALUES('rebuild');";
+            cmd.ExecuteNonQuery();
+        }
+        tx.Commit();
+    }
+
+    public IReadOnlyList<DocumentRecord> GetReviewQueue(int limit = 500)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT * FROM documents WHERE needs_review = 1
+            ORDER BY purchase_date DESC, id DESC LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", limit);
+        return ReadAll(cmd);
+    }
+
+    public IReadOnlyList<DocumentRecord> GetActiveWarranties(DateOnly today, int limit = 500)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT * FROM documents
+            WHERE warranty_expires IS NOT NULL AND warranty_expires >= $today
+            ORDER BY warranty_expires ASC, id DESC LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$today", FormatDate(today));
+        cmd.Parameters.AddWithValue("$limit", limit);
+        return ReadAll(cmd);
+    }
+
+    private void UpdateQueueRow(long documentId, string status)
+    {
+        ExecuteNonQuery("""
+            UPDATE enrichment_queue
+            SET status = $status, attempts = attempts + 1
+            WHERE id = (
+                SELECT id FROM enrichment_queue
+                WHERE document_id = $id AND status = 'pending'
+                ORDER BY id ASC LIMIT 1);
+            """, ("$id", documentId), ("$status", status));
+    }
+
+    private void ExecuteNonQuery(string sql, params (string Name, object Value)[] parameters)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = sql;
+        foreach (var (name, value) in parameters) cmd.Parameters.AddWithValue(name, value);
+        cmd.ExecuteNonQuery();
+    }
+
+    private static string FormatDate(DateOnly date) =>
+        date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static object FormatDate(DateOnly? date) =>
+        date is { } d ? FormatDate(d) : DBNull.Value;
+
     private SqliteConnection OpenConnection()
     {
         var conn = new SqliteConnection($"Data Source={paths.DatabasePath};Mode=ReadWriteCreate;Foreign Keys=True");
@@ -270,8 +429,13 @@ public sealed partial class SqliteDocumentStore(VaultPaths paths, ILogger<Sqlite
 
     private static DocumentRecord ReadDocument(SqliteDataReader reader)
     {
-        static string? GetString(SqliteDataReader r, string name) =>
-            r.IsDBNull(r.GetOrdinal(name)) ? null : r.GetString(r.GetOrdinal(name));
+        static string? GetString(SqliteDataReader r, string name)
+        {
+            var ordinal = -1;
+            for (var i = 0; i < r.FieldCount; i++)
+                if (r.GetName(i).Equals(name, StringComparison.OrdinalIgnoreCase)) { ordinal = i; break; }
+            return ordinal < 0 || r.IsDBNull(ordinal) ? null : r.GetString(ordinal);
+        }
 
         static DateOnly? GetDate(SqliteDataReader r, string name)
         {
@@ -298,6 +462,8 @@ public sealed partial class SqliteDocumentStore(VaultPaths paths, ILogger<Sqlite
             ItemsSummary = GetString(reader, "items_summary"),
             RawOcrText = GetString(reader, "raw_ocr_text") ?? string.Empty,
             NeedsReview = reader.GetInt32(reader.GetOrdinal("needs_review")) != 0,
+            BillingCycle = GetString(reader, "billing_cycle"),
+            ReviewFlags = GetString(reader, "review_flags"),
             SourceType = GetString(reader, "source_type") ?? "file",
             EmailMessageId = GetString(reader, "email_message_id"),
             EmailSubject = GetString(reader, "email_subject"),

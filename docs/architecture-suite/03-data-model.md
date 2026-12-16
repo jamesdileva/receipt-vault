@@ -94,6 +94,13 @@ CREATE TABLE enrichment_queue (
 - FTS5 indexes `raw_ocr_text` so `"thermal paste"` finds the 2024 invoice.
 - Deletes remove the row **and** ask about the file (never silently delete user PDFs).
 
+## Schema versions
+
+- **v1 (Sprint 1):** tables above as written.
+- **v2 (Sprint 2):** `ALTER TABLE documents ADD COLUMN billing_cycle TEXT; ADD COLUMN review_flags TEXT;`
+  (semicolon-separated flags, e.g. `total_mismatch;date_unverified` — see `EnrichmentMerger`).
+  Fresh DBs apply v1+v2 in one init; existing v1 DBs back up to `vault.db.bak-*` then upgrade.
+
 ## Migration policy
 
 1. Bump `PRAGMA user_version`; migration `n → n+1` is a single ordered script.

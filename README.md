@@ -6,7 +6,7 @@ Drop any receipt PDF, screenshot, invoice, warranty card, or emailed receipt int
 
 Zero cloud accounts. Zero bank-linking. Your files stay as plain PDFs/PNGs in ordinary Windows folders — never trapped in a database blob.
 
-> **Status:** Sprint 1 (Core Vault) implemented — watched inbox, PDF/OCR extraction, auto-rename, SQLite FTS5 search, WPF shell. Next: Sprint 2 (local Ollama AI + Review Card). See the [sprint roadmap](docs/architecture-suite/07-sprint-roadmap.md).
+> **Status:** Sprint 2 implemented — Core Vault plus local Ollama AI enrichment (queued, cross-checked against regex), Review Card, and warranty/return countdowns. Next: Sprint 3 (recurring bills & chores). See the [sprint roadmap](docs/architecture-suite/07-sprint-roadmap.md).
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-success.svg)
 

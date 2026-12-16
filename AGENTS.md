@@ -30,7 +30,7 @@ dotnet publish src/ReceiptVault -c Release -r win-x64 --self-contained -p:Publis
 
 Solution `ReceiptVault.sln` (Sprint 1, locked): `src/ReceiptVault` (WPF app),
 `src/ReceiptVault.Core`, `src/ReceiptVault.Store`, `src/ReceiptVault.Extraction`,
-`src/ReceiptVault.Ingestion`, `tests/ReceiptVault.Tests`. Windows projects target
+`src/ReceiptVault.Ingestion`, `src/ReceiptVault.Ai` (Sprint 2), `tests/ReceiptVault.Tests`. Windows projects target
 `net10.0-windows10.0.26100.0` (platform-versioned TFM enables WinRT projections in libraries).
 
 ## Architecture invariants (do not break)

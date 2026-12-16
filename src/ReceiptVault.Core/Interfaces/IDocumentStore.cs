@@ -10,6 +10,8 @@ public interface IDocumentStore
 
     DocumentRecord? GetByHash(string fileHash);
 
+    DocumentRecord? GetById(long id);
+
     /// <summary>Insert a document + its FTS5 row in one transaction. Sets <see cref="DocumentRecord.Id"/>.</summary>
     long Insert(DocumentRecord document);
 
@@ -20,4 +22,29 @@ public interface IDocumentStore
     IReadOnlyList<DocumentRecord> Search(string query, int limit = 500);
 
     int Count();
+
+    // ── Sprint 2: enrichment queue, review, warranties ───────────────────
+
+    /// <summary>Queue a filed document for LLM enrichment (no-op if unknown id).</summary>
+    void EnqueueEnrichment(long documentId);
+
+    /// <summary>Pending enrichment document ids, least-attempted first.</summary>
+    IReadOnlyList<long> GetPendingEnrichmentIds(int limit = 20);
+
+    void CompleteEnrichment(long documentId);
+
+    /// <summary>Record a failed attempt; <paramref name="exhausted"/> marks the queue row failed for good.</summary>
+    void FailEnrichment(long documentId, bool exhausted);
+
+    /// <summary>Attempts recorded on the pending queue row for a document (0 if none).</summary>
+    int GetEnrichmentAttempts(long documentId);
+
+    /// <summary>Apply merged/reviewed fields to a document.</summary>
+    void UpdateDocumentFields(long id, DocumentFieldUpdate update);
+
+    /// <summary>Documents awaiting human confirmation, newest first.</summary>
+    IReadOnlyList<DocumentRecord> GetReviewQueue(int limit = 500);
+
+    /// <summary>Documents whose warranty has not yet expired, soonest expiry first.</summary>
+    IReadOnlyList<DocumentRecord> GetActiveWarranties(DateOnly today, int limit = 500);
 }

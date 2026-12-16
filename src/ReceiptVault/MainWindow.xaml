@@ -3,8 +3,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:conv="clr-namespace:ReceiptVault.Converters"
         mc:Ignorable="d"
-        Title="Receipt Vault" Height="720" Width="1180" MinHeight="480" MinWidth="860">
+        Title="Receipt Vault" Height="760" Width="1180" MinHeight="500" MinWidth="860">
+    <Window.Resources>
+        <conv:ReviewFlagBrushConverter x:Key="FlagBrush" />
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </Window.Resources>
     <Window.InputBindings>
         <KeyBinding Key="Enter" Command="{Binding SearchCommand}" />
     </Window.InputBindings>
@@ -38,58 +43,221 @@
             <TextBlock Text="{Binding WatcherStatus}" VerticalAlignment="Center" Foreground="DimGray" />
         </StackPanel>
 
-        <!-- Documents + details -->
-        <Grid Grid.Row="2">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="430" />
-                <ColumnDefinition Width="12" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
+        <!-- Tabs: Documents / Review / Warranties -->
+        <TabControl Grid.Row="2">
 
-            <DockPanel Grid.Column="0">
-                <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6">
-                    <Run Text="Documents: " />
-                    <Run Text="{Binding DocumentCount, Mode=OneWay}" FontWeight="Bold" />
-                </TextBlock>
-                <ListBox ItemsSource="{Binding Documents}"
-                         SelectedItem="{Binding SelectedDocument}"
-                         DisplayMemberPath="DisplayText" />
-            </DockPanel>
+            <!-- Documents -->
+            <TabItem Header="Documents">
+                <Grid Margin="4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="430" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="2" BorderBrush="LightGray" BorderThickness="1" CornerRadius="4" Padding="12">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-
-                    <StackPanel Grid.Row="0">
-                        <TextBlock FontSize="16" FontWeight="Bold" Text="{Binding SelectedDocument.Vendor}" />
-                        <TextBlock Text="{Binding SelectedDocument.ItemsSummary}" Margin="0,4,0,0" TextWrapping="Wrap" />
-                        <TextBlock Margin="0,6,0,0">
-                            <Run Text="Date: " FontWeight="Bold" />
-                            <Run Text="{Binding SelectedDocument.PurchaseDate, StringFormat=yyyy-MM-dd}" />
-                            <Run Text="    Total: " FontWeight="Bold" />
-                            <Run Text="{Binding SelectedDocument.TotalAmount, StringFormat=0.00}" />
-                            <Run Text=" " />
-                            <Run Text="{Binding SelectedDocument.Currency}" />
+                    <DockPanel Grid.Column="0">
+                        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <Run Text="Documents: " />
+                            <Run Text="{Binding DocumentCount, Mode=OneWay}" FontWeight="Bold" />
                         </TextBlock>
-                        <TextBlock Margin="0,2,0,0" Foreground="DimGray" Text="{Binding SelectedDocument.RelativePath}" />
-                    </StackPanel>
-
-                    <Button Grid.Row="1" Content="Open file" Command="{Binding OpenSelectedFileCommand}"
-                            HorizontalAlignment="Left" Padding="12,4" Margin="0,10,0,10" />
-
-                    <DockPanel Grid.Row="2">
-                        <TextBlock DockPanel.Dock="Top" FontWeight="Bold" Margin="0,0,0,4" Text="Extracted text" />
-                        <TextBox IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
-                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
-                                 Text="{Binding SelectedDocument.RawOcrText, Mode=OneWay}" />
+                        <ListBox ItemsSource="{Binding Documents}"
+                                 SelectedItem="{Binding SelectedDocument}"
+                                 DisplayMemberPath="DisplayText" />
                     </DockPanel>
+
+                    <Border Grid.Column="2" BorderBrush="LightGray" BorderThickness="1" CornerRadius="4" Padding="12">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <StackPanel Grid.Row="0">
+                                <TextBlock FontSize="16" FontWeight="Bold" Text="{Binding SelectedDocument.Vendor}" />
+                                <TextBlock Text="{Binding SelectedDocument.ItemsSummary}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                <TextBlock Margin="0,6,0,0">
+                                    <Run Text="Date: " FontWeight="Bold" />
+                                    <Run Text="{Binding SelectedDocument.PurchaseDate, StringFormat=yyyy-MM-dd}" />
+                                    <Run Text="    Total: " FontWeight="Bold" />
+                                    <Run Text="{Binding SelectedDocument.TotalAmount, StringFormat=0.00}" />
+                                    <Run Text=" " />
+                                    <Run Text="{Binding SelectedDocument.Currency}" />
+                                    <Run Text="    Category: " FontWeight="Bold" />
+                                    <Run Text="{Binding SelectedDocument.Category}" />
+                                </TextBlock>
+                                <TextBlock Margin="0,2,0,0" Foreground="DimGray">
+                                    <Run Text="{Binding SelectedDocument.RelativePath}" />
+                                    <Run Text="    Warranty: " />
+                                    <Run Text="{Binding SelectedDocument.WarrantyExpires, StringFormat=yyyy-MM-dd}" />
+                                    <Run Text="    Return by: " />
+                                    <Run Text="{Binding SelectedDocument.ReturnExpires, StringFormat=yyyy-MM-dd}" />
+                                </TextBlock>
+                            </StackPanel>
+
+                            <Button Grid.Row="1" Content="Open file" Command="{Binding OpenSelectedFileCommand}"
+                                    HorizontalAlignment="Left" Padding="12,4" Margin="0,10,0,10" />
+
+                            <DockPanel Grid.Row="2">
+                                <TextBlock DockPanel.Dock="Top" FontWeight="Bold" Margin="0,0,0,4" Text="Extracted text" />
+                                <TextBox IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
+                                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                         Text="{Binding SelectedDocument.RawOcrText, Mode=OneWay}" />
+                            </DockPanel>
+                        </Grid>
+                    </Border>
                 </Grid>
-            </Border>
-        </Grid>
+            </TabItem>
+
+            <!-- Review Card -->
+            <TabItem Header="{Binding ReviewCount, StringFormat='Review ({0})'}">
+                <Grid Margin="4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="360" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <DockPanel Grid.Column="0">
+                        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <Run Text="Awaiting review: " />
+                            <Run Text="{Binding ReviewCount, Mode=OneWay}" FontWeight="Bold" />
+                            <Run Text="  (amber fields = uncertain — please confirm)" Foreground="DarkOrange" />
+                        </TextBlock>
+                        <ListBox ItemsSource="{Binding ReviewDocuments}"
+                                 SelectedItem="{Binding SelectedReviewDocument}"
+                                 DisplayMemberPath="DisplayText" />
+                    </DockPanel>
+
+                    <Border Grid.Column="2" BorderBrush="Orange" BorderThickness="1" CornerRadius="4" Padding="12">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <Border Grid.Row="0" Background="#FFF4E5" BorderBrush="DarkOrange" BorderThickness="1"
+                                    CornerRadius="3" Padding="8" Margin="0,0,0,10"
+                                    Visibility="{Binding HasReviewFlags, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="{Binding ReviewFlagsDisplay}" TextWrapping="Wrap" Foreground="#7A3B00" />
+                            </Border>
+
+                            <Grid Grid.Row="1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="110" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Vendor" VerticalAlignment="Center" Margin="0,3" />
+                                <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding ReviewVendor, UpdateSourceTrigger=PropertyChanged}" Margin="0,3" />
+
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="Date (YYYY-MM-DD)" VerticalAlignment="Center" Margin="0,3" />
+                                <TextBox Grid.Row="1" Grid.Column="1" Margin="0,3"
+                                         BorderBrush="{Binding SelectedReviewDocument.ReviewFlags, Converter={StaticResource FlagBrush}, ConverterParameter=date}"
+                                         BorderThickness="2"
+                                         Text="{Binding ReviewDateText, UpdateSourceTrigger=PropertyChanged}" />
+
+                                <TextBlock Grid.Row="2" Grid.Column="0" Text="Total" VerticalAlignment="Center" Margin="0,3" />
+                                <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="0,3">
+                                    <TextBox Width="160" Margin="0,0,8,0"
+                                             BorderBrush="{Binding SelectedReviewDocument.ReviewFlags, Converter={StaticResource FlagBrush}, ConverterParameter=total}"
+                                             BorderThickness="2"
+                                             Text="{Binding ReviewTotalText, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBox Width="64" Text="{Binding ReviewCurrency, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="Currency (USD/EUR/GBP)" />
+                                </StackPanel>
+
+                                <TextBlock Grid.Row="3" Grid.Column="0" Text="Category" VerticalAlignment="Center" Margin="0,3" />
+                                <ComboBox Grid.Row="3" Grid.Column="1" Margin="0,3"
+                                          ItemsSource="{Binding CategoryOptions}" SelectedItem="{Binding ReviewCategory}" />
+
+                                <TextBlock Grid.Row="4" Grid.Column="0" Text="Type" VerticalAlignment="Center" Margin="0,3" />
+                                <ComboBox Grid.Row="4" Grid.Column="1" Margin="0,3"
+                                          ItemsSource="{Binding DocTypeOptions}" SelectedItem="{Binding ReviewDocType}" />
+
+                                <TextBlock Grid.Row="5" Grid.Column="0" Text="Billing cycle" VerticalAlignment="Center" Margin="0,3" />
+                                <ComboBox Grid.Row="5" Grid.Column="1" Margin="0,3"
+                                          ItemsSource="{Binding BillingCycleOptions}" SelectedItem="{Binding ReviewBillingCycle}" />
+
+                                <TextBlock Grid.Row="6" Grid.Column="0" Text="Items summary" VerticalAlignment="Center" Margin="0,3" />
+                                <TextBox Grid.Row="6" Grid.Column="1" Margin="0,3"
+                                         Text="{Binding ReviewSummary, UpdateSourceTrigger=PropertyChanged}" />
+                            </Grid>
+
+                            <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,10,0,0">
+                                <Button Content="✓ Confirm &amp; save" Command="{Binding SaveReviewCommand}" Padding="12,4" Margin="0,0,8,0" FontWeight="Bold" />
+                                <Button Content="Skip for now" Command="{Binding SkipReviewCommand}" Padding="12,4" Margin="0,0,8,0" />
+                                <Button Content="Open file" Command="{Binding OpenReviewFileCommand}" Padding="12,4" />
+                                <TextBlock VerticalAlignment="Center" Margin="14,0,0,0" Foreground="DimGray">
+                                    <Run Text="Warranty: " />
+                                    <Run Text="{Binding SelectedReviewDocument.WarrantyExpires, StringFormat=yyyy-MM-dd}" />
+                                    <Run Text="   Return by: " />
+                                    <Run Text="{Binding SelectedReviewDocument.ReturnExpires, StringFormat=yyyy-MM-dd}" />
+                                </TextBlock>
+                            </StackPanel>
+
+                            <DockPanel Grid.Row="3" Margin="0,10,0,0">
+                                <TextBlock DockPanel.Dock="Top" FontWeight="Bold" Margin="0,0,0,4" Text="Extracted text (evidence)" />
+                                <TextBox IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
+                                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                         Text="{Binding SelectedReviewDocument.RawOcrText, Mode=OneWay}" />
+                            </DockPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- Active Warranties -->
+            <TabItem Header="{Binding WarrantyCount, StringFormat='Warranties ({0})'}">
+                <Grid Margin="4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="430" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <DockPanel Grid.Column="0">
+                        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <Run Text="Active warranties: " />
+                            <Run Text="{Binding WarrantyCount, Mode=OneWay}" FontWeight="Bold" />
+                        </TextBlock>
+                        <ListBox ItemsSource="{Binding Warranties}"
+                                 SelectedItem="{Binding SelectedWarrantyDocument}"
+                                 DisplayMemberPath="DisplayText" />
+                    </DockPanel>
+
+                    <Border Grid.Column="2" BorderBrush="LightGray" BorderThickness="1" CornerRadius="4" Padding="12">
+                        <StackPanel>
+                            <TextBlock FontSize="16" FontWeight="Bold" Text="{Binding SelectedWarrantyDocument.Vendor}" />
+                            <TextBlock Text="{Binding WarrantyInfoText}" Margin="0,8,0,0" FontWeight="Bold" Foreground="DarkGreen" />
+                            <TextBlock Text="{Binding SelectedWarrantyDocument.ItemsSummary}" Margin="0,6,0,0" TextWrapping="Wrap" />
+                            <TextBlock Margin="0,6,0,0">
+                                <Run Text="Purchased: " FontWeight="Bold" />
+                                <Run Text="{Binding SelectedWarrantyDocument.PurchaseDate, StringFormat=yyyy-MM-dd}" />
+                                <Run Text="    Total: " FontWeight="Bold" />
+                                <Run Text="{Binding SelectedWarrantyDocument.TotalAmount, StringFormat=0.00}" />
+                                <Run Text=" " />
+                                <Run Text="{Binding SelectedWarrantyDocument.Currency}" />
+                            </TextBlock>
+                            <TextBlock Margin="0,2,0,0" Foreground="DimGray" Text="{Binding SelectedWarrantyDocument.RelativePath}" />
+                            <Button Content="Open warranty receipt" Command="{Binding OpenSelectedWarrantyFileCommand}"
+                                    HorizontalAlignment="Left" Padding="12,4" Margin="0,12,0,0" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+        </TabControl>
 
         <!-- Status bar -->
         <TextBlock Grid.Row="3" Margin="0,10,0,0" Text="{Binding StatusMessage}" TextWrapping="Wrap" />
