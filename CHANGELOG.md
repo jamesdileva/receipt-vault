@@ -6,6 +6,11 @@ All notable changes to Receipt Vault. Format follows
 ## [Unreleased]
 
 ### Added
+- **Sprint 3 — Recurring bills, subscriptions & chores:** `recurring_items` CRUD + manual entry,
+  schema v3 with `recurring_payments` history, auto-create recurring items from enriched
+  subscription/bill invoices, vendor auto-match → cycle Paid with due-date advance (early/late
+  aware), silent price-change flags (`price_increase`/`price_decrease`) on the Review Card,
+  chores on the same cadence engine (mark done), Recurring tab with overdue/due-soon summary.
 - **Sprint 2 — Local AI structuring + Review Card:** `ReceiptVault.Ai` Ollama client
   (`/api/generate`, JSON mode, default `llama3.1:8b`), async `enrichment_queue` with retry
   (max 5 attempts) + 60 s drain timer, deterministic regex-vs-LLM merger (regex wins,

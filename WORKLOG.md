@@ -3,6 +3,40 @@
 Running log of sprints, decisions, and verification evidence. Newest first.
 Every sprint entry must include: date · goal · scope · test/verify evidence · commit.
 
+## 2026-12-15 — Sprint 3: Recurring bills, subscriptions & chores ✅
+
+**Goal:** Upcoming timeline, auto-matched cycles, price-hike flags, chores on one engine.
+**Scope (in):** `recurring_items` CRUD + manual entry; invoice→Paid auto-match by vendor with
+amount-delta flag; chores (HVAC 90d etc.) on same cadence engine; Upcoming & Recurring view.
+**Out:** email auto-match (arrives with Sprints 4–5 through the same pipeline).
+
+**Implemented:** Core `RecurringItem`/`RecurringPayment`, `RecurrenceMath` (cycle mapping +
+advance: early payment settles the upcoming cycle, late payment skips missed cycles),
+`RecurringMatcher` (normalized vendor match incl. suffix tolerance, closest due date within
+one cycle early, chores excluded); store schema **v3** (`last_amount/last_paid_date/last_document_id`
++ `recurring_payments` history, ordered-step migrations) with recurring CRUD; `RecurringProcessor`
+creates items from enriched subscription/bill docs, matches→Paid (payment row, amount/last-fields,
+due advanced, `price_increase`/`price_decrease` flag + needs-review on delta), idempotent per
+document, `CompleteRecurring` for chores/manual bills. Wired into enrichment drain and Review
+Card save. UI: Recurring tab — overdue/due-soon summary, list, unified New/Edit form
+(title/vendor/kind/amount/cadence/next-due/auto-renew/notes), Save, Mark paid/done today,
+Open matched receipt, Delete (confirm).
+
+**Test + Verify:**
+- `dotnet build -c Release` — **0 warnings**; `dotnet test` — **49/49 passed**: cadence map +
+  advance (on-time/early/very-late), matcher fuzzy vendor/closest-due/too-early/different-vendor,
+  store v2→v3 upgrade + CRUD/payments/delete, processor Spotify $11.99→$12.99 (created → matched,
+  `price_increase` flagged, next due 2026-03-16, idempotent re-apply), chore complete HVAC 90d,
+  enrichment→auto-create integration.
+- Real-Ollama smoke (published exe): invoice 1 (SPOTIFY $11.99, 2026-12-15) → item created,
+  next due 2027-01-14, payment recorded; invoice 2 ($12.99, 2027-01-14) → matched Paid,
+  amount $12.99, next due 2027-02-13, **`review_flags=price_increase`**, needs_review=1,
+  queue done×2. Smoke vault deleted afterwards.
+
+**Commit:** `feat(recurring): …` *(hash filled in the follow-up docs commit — see git log)*
+
+---
+
 ## 2026-12-15 — Sprint 2: Local AI structuring + Review Card ✅
 
 **Goal:** Ollama JSON enrichment for every document; uncertain fields confirmed by a human.

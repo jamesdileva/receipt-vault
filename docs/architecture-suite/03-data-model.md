@@ -100,6 +100,9 @@ CREATE TABLE enrichment_queue (
 - **v2 (Sprint 2):** `ALTER TABLE documents ADD COLUMN billing_cycle TEXT; ADD COLUMN review_flags TEXT;`
   (semicolon-separated flags, e.g. `total_mismatch;date_unverified` — see `EnrichmentMerger`).
   Fresh DBs apply v1+v2 in one init; existing v1 DBs back up to `vault.db.bak-*` then upgrade.
+- **v3 (Sprint 3):** `recurring_items` gains `last_amount`, `last_paid_date`, `last_document_id`;
+  new `recurring_payments` table (matched-invoice history: item, document, amount, paid_date)
+  is the price-change baseline. Migrations now apply sequentially (v1→v2→v3) in one transaction.
 
 ## Migration policy
 

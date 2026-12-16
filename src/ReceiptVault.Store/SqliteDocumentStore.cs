@@ -15,7 +15,7 @@ namespace ReceiptVault.Store;
 /// </summary>
 public sealed partial class SqliteDocumentStore(VaultPaths paths, ILogger<SqliteDocumentStore> logger) : IDocumentStore
 {
-    public const int LatestVersion = 2;
+    public const int LatestVersion = 3;
 
     private const string SchemaV1 = """
         CREATE TABLE IF NOT EXISTS documents (
@@ -77,6 +77,21 @@ public sealed partial class SqliteDocumentStore(VaultPaths paths, ILogger<Sqlite
         ALTER TABLE documents ADD COLUMN review_flags TEXT;
         """;
 
+    // v2 -> v3 (Sprint 3): last-cycle tracking + matched-payment history for recurring items.
+    private const string SchemaV3 = """
+        ALTER TABLE recurring_items ADD COLUMN last_amount REAL;
+        ALTER TABLE recurring_items ADD COLUMN last_paid_date TEXT;
+        ALTER TABLE recurring_items ADD COLUMN last_document_id INTEGER;
+        CREATE TABLE IF NOT EXISTS recurring_payments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            recurring_item_id INTEGER NOT NULL REFERENCES recurring_items(id),
+            document_id INTEGER,
+            amount REAL,
+            paid_date TEXT NOT NULL,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        """;
+
     public void Initialize()
     {
         paths.EnsureCreated();
@@ -103,7 +118,8 @@ public sealed partial class SqliteDocumentStore(VaultPaths paths, ILogger<Sqlite
         {
             cmd.Transaction = tx;
             // Sequential migrations: v0 creates the base schema, then each step upgrades in place.
-            cmd.CommandText = (version == 0 ? SchemaV1 + SchemaV2 : SchemaV2);
+            string[] steps = [SchemaV1, SchemaV2, SchemaV3];
+            cmd.CommandText = string.Concat(steps.Skip(version));
             cmd.ExecuteNonQuery();
         }
         using (var cmd = conn.CreateCommand())
@@ -376,6 +392,207 @@ public sealed partial class SqliteDocumentStore(VaultPaths paths, ILogger<Sqlite
         cmd.Parameters.AddWithValue("$today", FormatDate(today));
         cmd.Parameters.AddWithValue("$limit", limit);
         return ReadAll(cmd);
+    }
+
+    // ── Recurring items (Sprint 3) ─────────────────────────────────────────
+
+    public long InsertRecurring(RecurringItem item)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO recurring_items
+                (title, vendor, kind, amount, cadence_days, next_due_date,
+                 auto_renew, notes, last_amount, last_paid_date, last_document_id)
+            VALUES
+                ($title, $vendor, $kind, $amount, $cadence, $nextDue,
+                 $autoRenew, $notes, $lastAmount, $lastPaid, $lastDoc);
+            SELECT last_insert_rowid();
+            """;
+        AddRecurringParameters(cmd, item);
+        var id = (long)(cmd.ExecuteScalar() ?? 0L);
+        item.Id = id;
+        return id;
+    }
+
+    public void UpdateRecurring(RecurringItem item)
+    {
+        ExecuteNonQuery("""
+            UPDATE recurring_items SET
+                title = $title, vendor = $vendor, kind = $kind, amount = $amount,
+                cadence_days = $cadence, next_due_date = $nextDue, auto_renew = $autoRenew,
+                notes = $notes, last_amount = $lastAmount, last_paid_date = $lastPaid,
+                last_document_id = $lastDoc
+            WHERE id = $id;
+            """, RecurringParameters(item).Append(("$id", (object)item.Id)).ToArray());
+    }
+
+    public void DeleteRecurring(long id)
+    {
+        using var conn = OpenConnection();
+        using var tx = conn.BeginTransaction();
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText = "DELETE FROM recurring_payments WHERE recurring_item_id = $id;";
+            cmd.Parameters.AddWithValue("$id", id);
+            cmd.ExecuteNonQuery();
+        }
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText = "DELETE FROM recurring_items WHERE id = $id;";
+            cmd.Parameters.AddWithValue("$id", id);
+            cmd.ExecuteNonQuery();
+        }
+        tx.Commit();
+    }
+
+    public IReadOnlyList<RecurringItem> GetAllRecurring()
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT * FROM recurring_items ORDER BY next_due_date ASC, id ASC;
+            """;
+        return ReadAllRecurring(cmd);
+    }
+
+    public RecurringItem? GetRecurringById(long id)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT * FROM recurring_items WHERE id = $id LIMIT 1;";
+        cmd.Parameters.AddWithValue("$id", id);
+        using var reader = cmd.ExecuteReader();
+        return reader.Read() ? ReadRecurring(reader) : null;
+    }
+
+    public IReadOnlyList<RecurringPayment> GetPayments(long recurringItemId)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT * FROM recurring_payments WHERE recurring_item_id = $id
+            ORDER BY paid_date DESC, id DESC;
+            """;
+        cmd.Parameters.AddWithValue("$id", recurringItemId);
+        var payments = new List<RecurringPayment>();
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            payments.Add(new RecurringPayment
+            {
+                Id = reader.GetInt64(reader.GetOrdinal("id")),
+                RecurringItemId = recurringItemId,
+                DocumentId = reader.IsDBNull(reader.GetOrdinal("document_id"))
+                    ? null : reader.GetInt64(reader.GetOrdinal("document_id")),
+                Amount = reader.IsDBNull(reader.GetOrdinal("amount"))
+                    ? null : (decimal)reader.GetDouble(reader.GetOrdinal("amount")),
+                PaidDate = DateOnly.TryParseExact(
+                    reader.GetString(reader.GetOrdinal("paid_date")),
+                    "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+                    ? d : DateOnly.MinValue,
+            });
+        }
+        return payments;
+    }
+
+    public long InsertRecurringPayment(long recurringItemId, long? documentId, decimal? amount, DateOnly paidDate)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO recurring_payments (recurring_item_id, document_id, amount, paid_date)
+            VALUES ($itemId, $docId, $amount, $paidDate);
+            SELECT last_insert_rowid();
+            """;
+        cmd.Parameters.AddWithValue("$itemId", recurringItemId);
+        cmd.Parameters.AddWithValue("$docId", documentId is { } d ? (object)d : DBNull.Value);
+        cmd.Parameters.AddWithValue("$amount", amount is { } a ? (object)(double)a : DBNull.Value);
+        cmd.Parameters.AddWithValue("$paidDate", FormatDate(paidDate));
+        return (long)(cmd.ExecuteScalar() ?? 0L);
+    }
+
+    private static (string Name, object Value)[] RecurringParameters(RecurringItem item) =>
+    [
+        ("$title", (object)item.Title),
+        ("$vendor", (object?)item.Vendor ?? DBNull.Value),
+        ("$kind", (object)item.Kind),
+        ("$amount", item.Amount is { } a ? (object)(double)a : DBNull.Value),
+        ("$cadence", (object)item.CadenceDays),
+        ("$nextDue", (object)FormatDate(item.NextDueDate)),
+        ("$autoRenew", (object)(item.AutoRenew ? 1 : 0)),
+        ("$notes", (object?)item.Notes ?? DBNull.Value),
+        ("$lastAmount", item.LastAmount is { } la ? (object)(double)la : DBNull.Value),
+        ("$lastPaid", FormatDate(item.LastPaidDate)),
+        ("$lastDoc", item.LastDocumentId is { } ld ? (object)ld : DBNull.Value),
+    ];
+
+    private static void AddRecurringParameters(SqliteCommand cmd, RecurringItem item)
+    {
+        foreach (var (name, value) in RecurringParameters(item))
+            cmd.Parameters.AddWithValue(name, value);
+    }
+
+    private static List<RecurringItem> ReadAllRecurring(SqliteCommand cmd)
+    {
+        var items = new List<RecurringItem>();
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read()) items.Add(ReadRecurring(reader));
+        return items;
+    }
+
+    private static RecurringItem ReadRecurring(SqliteDataReader reader)
+    {
+        static string? GetString(SqliteDataReader r, string name)
+        {
+            var ordinal = -1;
+            for (var i = 0; i < r.FieldCount; i++)
+                if (r.GetName(i).Equals(name, StringComparison.OrdinalIgnoreCase)) { ordinal = i; break; }
+            return ordinal < 0 || r.IsDBNull(ordinal) ? null : r.GetString(ordinal);
+        }
+
+        static DateOnly? GetDate(SqliteDataReader r, string name)
+        {
+            var s = GetString(r, name);
+            return s is not null && DateOnly.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+        }
+
+        static int OrdinalOf(SqliteDataReader r, string name)
+        {
+            for (var i = 0; i < r.FieldCount; i++)
+                if (r.GetName(i).Equals(name, StringComparison.OrdinalIgnoreCase)) return i;
+            return -1;
+        }
+
+        static decimal? GetAmount(SqliteDataReader r, string name)
+        {
+            var ordinal = OrdinalOf(r, name);
+            return ordinal < 0 || r.IsDBNull(ordinal) ? null : (decimal)r.GetDouble(ordinal);
+        }
+
+        static long? GetLong(SqliteDataReader r, string name)
+        {
+            var ordinal = OrdinalOf(r, name);
+            return ordinal < 0 || r.IsDBNull(ordinal) ? null : r.GetInt64(ordinal);
+        }
+
+        return new RecurringItem
+        {
+            Id = reader.GetInt64(reader.GetOrdinal("id")),
+            Title = GetString(reader, "title") ?? string.Empty,
+            Vendor = GetString(reader, "vendor"),
+            Kind = GetString(reader, "kind") ?? RecurringItem.KindBill,
+            Amount = GetAmount(reader, "amount"),
+            CadenceDays = reader.GetInt32(reader.GetOrdinal("cadence_days")),
+            NextDueDate = GetDate(reader, "next_due_date") ?? DateOnly.MinValue,
+            AutoRenew = reader.GetInt32(reader.GetOrdinal("auto_renew")) != 0,
+            Notes = GetString(reader, "notes"),
+            LastAmount = GetAmount(reader, "last_amount"),
+            LastPaidDate = GetDate(reader, "last_paid_date"),
+            LastDocumentId = GetLong(reader, "last_document_id"),
+        };
     }
 
     private void UpdateQueueRow(long documentId, string status)

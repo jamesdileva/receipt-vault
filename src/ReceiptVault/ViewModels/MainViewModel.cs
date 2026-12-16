@@ -24,6 +24,7 @@ public sealed partial class MainViewModel(
     IDocumentStore store,
     InboxWatcherService watcher,
     EnrichmentProcessor enrichment,
+    RecurringProcessor recurring,
     ILogger<MainViewModel> logger) : ObservableObject
 {
     [ObservableProperty] private string _searchText = string.Empty;
@@ -50,9 +51,25 @@ public sealed partial class MainViewModel(
     [ObservableProperty] private bool _hasReviewFlags;
     [ObservableProperty] private string _warrantyInfoText = string.Empty;
 
+    // Recurring editor (Sprint 3). EditingRecurringId == 0 means "new item draft".
+    [ObservableProperty] private RecurringItem? _selectedRecurringItem;
+    [ObservableProperty] private string _recurringSummaryText = string.Empty;
+    [ObservableProperty] private long _editingRecurringId;
+    [ObservableProperty] private string _recTitle = string.Empty;
+    [ObservableProperty] private string _recVendor = string.Empty;
+    [ObservableProperty] private string _recKind = RecurringItem.KindBill;
+    [ObservableProperty] private string _recAmountText = string.Empty;
+    [ObservableProperty] private string _recCadenceText = "30";
+    [ObservableProperty] private string _recNextDueText = string.Empty;
+    [ObservableProperty] private bool _recAutoRenew = true;
+    [ObservableProperty] private string _recNotes = string.Empty;
+    [ObservableProperty] private string _recDueInfoText = string.Empty;
+
     public ObservableCollection<DocumentRecord> Documents { get; } = [];
     public ObservableCollection<DocumentRecord> ReviewDocuments { get; } = [];
     public ObservableCollection<DocumentRecord> Warranties { get; } = [];
+    public ObservableCollection<RecurringItem> RecurringItems { get; } = [];
+    public string[] RecKindOptions => [RecurringItem.KindSubscription, RecurringItem.KindBill, RecurringItem.KindChore];
 
     public string[] CategoryOptions => EnrichmentMerger.Categories;
     public string[] DocTypeOptions => EnrichmentMerger.DocTypes;
@@ -261,7 +278,11 @@ public sealed partial class MainViewModel(
         try
         {
             await Task.Run(() => store.UpdateDocumentFields(current.Id, update));
-            StatusMessage = $"Review confirmed for {update.Vendor}.";
+            // Sprint 3: a confirmed subscription/bill now feeds the recurring engine too.
+            var savedDoc = await Task.Run(() => store.GetById(current.Id));
+            var applied = savedDoc is null ? null : recurring.ApplyDocument(savedDoc);
+            StatusMessage = $"Review confirmed for {update.Vendor}." +
+                            (applied is null ? string.Empty : " " + applied.Message);
             await ReloadAsync();
         }
         finally { IsBusy = false; }
@@ -276,6 +297,175 @@ public sealed partial class MainViewModel(
         SelectedReviewDocument = ReviewDocuments[(index + 1) % ReviewDocuments.Count];
     }
 
+    // ── Recurring editor ───────────────────────────────────────────────────
+
+    partial void OnSelectedRecurringItemChanged(RecurringItem? value) => LoadRecurringEditor(value);
+
+    private void LoadRecurringEditor(RecurringItem? item)
+    {
+        if (item is null)
+        {
+            EditingRecurringId = 0;
+            RecTitle = string.Empty;
+            RecVendor = string.Empty;
+            RecKind = RecurringItem.KindBill;
+            RecAmountText = string.Empty;
+            RecCadenceText = "30";
+            RecNextDueText = DateOnly.FromDateTime(DateTime.Today).AddDays(30)
+                .ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            RecAutoRenew = true;
+            RecNotes = string.Empty;
+            RecDueInfoText = string.Empty;
+            return;
+        }
+
+        EditingRecurringId = item.Id;
+        RecTitle = item.Title;
+        RecVendor = item.Vendor ?? string.Empty;
+        RecKind = item.Kind;
+        RecAmountText = item.Amount?.ToString("0.00", CultureInfo.InvariantCulture) ?? string.Empty;
+        RecCadenceText = item.CadenceDays.ToString(CultureInfo.InvariantCulture);
+        RecNextDueText = item.NextDueDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        RecAutoRenew = item.AutoRenew;
+        RecNotes = item.Notes ?? string.Empty;
+
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var days = item.NextDueDate.DayNumber - today.DayNumber;
+        RecDueInfoText = days < 0
+            ? $"Overdue by {-days} day(s) — due {item.NextDueDate:yyyy-MM-dd}."
+            : days == 0
+                ? "Due TODAY."
+                : $"Due in {days} day(s) — {item.NextDueDate:yyyy-MM-dd}.";
+    }
+
+    [RelayCommand]
+    private void NewRecurring()
+    {
+        SelectedRecurringItem = null;
+        EditingRecurringId = 0;
+        LoadRecurringEditor(null); // force defaults even if selection was already null
+        RecDueInfoText = "New recurring item — fill in the form and Save.";
+        StatusMessage = "Creating a new recurring item…";
+    }
+
+    [RelayCommand]
+    private async Task SaveRecurringAsync()
+    {
+        if (string.IsNullOrWhiteSpace(RecTitle)) { StatusMessage = "Title can't be blank."; return; }
+        if (!int.TryParse(RecCadenceText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var cadence) || cadence <= 0)
+        {
+            StatusMessage = "Cadence must be a positive number of days (e.g. 30, 90, 365)."; return;
+        }
+        if (!DateOnly.TryParseExact(RecNextDueText.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var nextDue))
+        {
+            StatusMessage = "Next due date must be YYYY-MM-DD."; return;
+        }
+
+        decimal? amount = null;
+        var amountText = RecAmountText.Trim().TrimStart('$').Replace(",", string.Empty);
+        if (amountText.Length > 0)
+        {
+            if (!decimal.TryParse(amountText, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed))
+            {
+                StatusMessage = "Amount must be a number like 12.99 (or blank for chores)."; return;
+            }
+            amount = parsed;
+        }
+
+        var existing = EditingRecurringId != 0
+            ? await Task.Run(() => store.GetRecurringById(EditingRecurringId))
+            : null;
+
+        var item = existing ?? new RecurringItem();
+        item.Title = RecTitle.Trim();
+        item.Vendor = string.IsNullOrWhiteSpace(RecVendor) ? null : RecVendor.Trim();
+        item.Kind = RecKind;
+        item.Amount = amount;
+        item.CadenceDays = cadence;
+        item.NextDueDate = nextDue;
+        item.AutoRenew = RecAutoRenew;
+        item.Notes = string.IsNullOrWhiteSpace(RecNotes) ? null : RecNotes.Trim();
+
+        IsBusy = true;
+        try
+        {
+            long savedId;
+            if (existing is null)
+                savedId = await Task.Run(() => store.InsertRecurring(item));
+            else
+            {
+                await Task.Run(() => store.UpdateRecurring(item));
+                savedId = item.Id;
+            }
+
+            EditingRecurringId = savedId;
+            StatusMessage = $"Saved recurring item '{item.Title}'.";
+            await ReloadAsync();
+            SelectedRecurringItem = RecurringItems.FirstOrDefault(r => r.Id == savedId);
+        }
+        finally { IsBusy = false; }
+    }
+
+    [RelayCommand]
+    private async Task CompleteRecurringAsync()
+    {
+        if (EditingRecurringId == 0 || SelectedRecurringItem is null)
+        {
+            StatusMessage = "Select a recurring item first (or Save a new one)."; return;
+        }
+
+        var id = EditingRecurringId;
+        var title = SelectedRecurringItem.Title;
+        IsBusy = true;
+        try
+        {
+            var ok = await Task.Run(() => recurring.CompleteRecurring(id, DateOnly.FromDateTime(DateTime.Today)));
+            StatusMessage = ok ? $"Marked '{title}' done/paid today — next due advanced." : "Recurring item no longer exists.";
+            await ReloadAsync();
+            SelectedRecurringItem = RecurringItems.FirstOrDefault(r => r.Id == id);
+        }
+        finally { IsBusy = false; }
+    }
+
+    [RelayCommand]
+    private async Task DeleteRecurringAsync()
+    {
+        if (EditingRecurringId == 0 || SelectedRecurringItem is null)
+        {
+            StatusMessage = "Select a recurring item first."; return;
+        }
+
+        var id = EditingRecurringId;
+        var title = SelectedRecurringItem.Title;
+        var answer = System.Windows.MessageBox.Show(
+            $"Delete recurring item '{title}'? Its matched-payment history will also be removed.",
+            "Receipt Vault", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question);
+        if (answer != System.Windows.MessageBoxResult.Yes) return;
+
+        IsBusy = true;
+        try
+        {
+            await Task.Run(() => store.DeleteRecurring(id));
+            StatusMessage = $"Deleted recurring item '{title}'.";
+            await ReloadAsync();
+            SelectedRecurringItem = null;
+            EditingRecurringId = 0;
+            LoadRecurringEditor(null);
+        }
+        finally { IsBusy = false; }
+    }
+
+    [RelayCommand]
+    private async Task OpenRecurringDocumentAsync()
+    {
+        if (SelectedRecurringItem?.LastDocumentId is not { } docId)
+        {
+            StatusMessage = "No matched receipt for this item yet."; return;
+        }
+        var doc = await Task.Run(() => store.GetById(docId));
+        OpenDocumentFile(doc);
+    }
+
     // ── Loading ────────────────────────────────────────────────────────────
 
     private async Task ReloadAsync(string? status = null)
@@ -286,6 +476,7 @@ public sealed partial class MainViewModel(
             var selectedId = SelectedDocument?.Id;
             var reviewId = SelectedReviewDocument?.Id;
             var warrantyId = SelectedWarrantyDocument?.Id;
+            var recId = SelectedRecurringItem?.Id;
             var reviewSelectionObject = SelectedReviewDocument;
 
             var docs = await Task.Run(() => string.IsNullOrWhiteSpace(SearchText)
@@ -293,6 +484,7 @@ public sealed partial class MainViewModel(
                 : store.Search(SearchText));
             var review = await Task.Run(() => store.GetReviewQueue());
             var warranties = await Task.Run(() => store.GetActiveWarranties(DateOnly.FromDateTime(DateTime.Today)));
+            var recurringItems = await Task.Run(() => store.GetAllRecurring());
             var total = await Task.Run(store.Count);
 
             Documents.Clear();
@@ -306,6 +498,17 @@ public sealed partial class MainViewModel(
             Warranties.Clear();
             foreach (var doc in warranties) Warranties.Add(doc);
             WarrantyCount = warranties.Count;
+
+            var recurringWasEmpty = RecurringItems.Count == 0;
+            RecurringItems.Clear();
+            foreach (var item in recurringItems) RecurringItems.Add(item);
+
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            var overdue = recurringItems.Count(i => i.NextDueDate < today);
+            var dueSoon = recurringItems.Count(i =>
+                i.NextDueDate >= today && i.NextDueDate <= today.AddDays(7));
+            RecurringSummaryText =
+                $"{recurringItems.Count} recurring item(s) • {overdue} overdue • {dueSoon} due within 7 days";
 
             if (selectedId is { } sid)
                 SelectedDocument = Documents.FirstOrDefault(d => d.Id == sid);
@@ -325,6 +528,21 @@ public sealed partial class MainViewModel(
                 var next = ReviewDocuments.FirstOrDefault();
                 if (!ReferenceEquals(SelectedReviewDocument, next))
                     SelectedReviewDocument = next;
+            }
+
+            // Recurring selection: keep the same object while it still exists (don't clobber
+            // in-progress edits on background reloads); auto-select only on first load.
+            if (recId is { } rid2 && RecurringItems.Any(r => r.Id == rid2))
+            {
+                // keep current SelectedRecurringItem reference as-is
+            }
+            else if (recurringWasEmpty && SelectedRecurringItem is null && RecurringItems.Count > 0)
+            {
+                SelectedRecurringItem = RecurringItems[0];
+            }
+            else if (recId is not null && RecurringItems.All(r => r.Id != recId))
+            {
+                SelectedRecurringItem = RecurringItems.FirstOrDefault();
             }
 
             if (status is not null) StatusMessage = status;

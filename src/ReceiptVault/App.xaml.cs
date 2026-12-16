@@ -49,12 +49,13 @@ public partial class App : Application
                 BaseUrl: Environment.GetEnvironmentVariable("RECEIPTVAULT_OLLAMA_URL") ?? "http://localhost:11434",
                 Model: Environment.GetEnvironmentVariable("RECEIPTVAULT_OLLAMA_MODEL") ?? "llama3.1:8b");
             var ai = new OllamaClient(ollamaOptions, factory.CreateLogger<OllamaClient>());
-            _enrichment = new EnrichmentProcessor(store, ai, factory.CreateLogger<EnrichmentProcessor>());
+            var recurring = new RecurringProcessor(store, factory.CreateLogger<RecurringProcessor>());
+            _enrichment = new EnrichmentProcessor(store, ai, factory.CreateLogger<EnrichmentProcessor>(), recurring);
 
             var extraction = new TextExtractionService(factory.CreateLogger<TextExtractionService>());
             _processor = new InboxProcessor(paths, store, extraction, factory.CreateLogger<InboxProcessor>(), _enrichment);
             _watcher = new InboxWatcherService(paths, _processor, factory.CreateLogger<InboxWatcherService>());
-            var viewModel = new MainViewModel(paths, store, _watcher, _enrichment, factory.CreateLogger<MainViewModel>());
+            var viewModel = new MainViewModel(paths, store, _watcher, _enrichment, recurring, factory.CreateLogger<MainViewModel>());
 
             var window = new MainWindow(viewModel);
             MainWindow = window;

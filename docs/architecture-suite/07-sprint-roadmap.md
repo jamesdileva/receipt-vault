@@ -51,19 +51,19 @@ blueprints preserved in `docs/blueprints/`, decisions: .NET 10 WPF single-file e
 - [x] Smoke: filed with Ollama down (mocked in tests) → queue drains on return; real-Ollama smoke: synthetic receipt enriched by llama3.1:8b, agreement → no flags (WORKLOG evidence)
 - [x] Commit `feat(ai): …` pushed
 
-## Sprint 3 — Recurring bills, subscriptions & chores
+## Sprint 3 — Recurring bills, subscriptions & chores ✅
 
 **Goal:** Upcoming timeline with price-hike detection and repeat-chore reminders.
 **In scope:**
-- [ ] `recurring_items` CRUD + manual entry (rent, internet, gym — no receipt needed)
-- [ ] Auto-match new invoice by vendor → cycle Paid; amount delta → price-hike flag
-- [ ] Chores on same engine (HVAC 90d, oil 6mo, PC clean 6mo, trial-cancel countdowns)
-- [ ] Upcoming & Recurring view (due soon / overdue)
+- [x] `recurring_items` CRUD + manual entry (rent, internet, gym — no receipt needed)
+- [x] Auto-match new invoice by vendor → cycle Paid; amount delta → price-hike flag
+- [x] Chores on same engine (HVAC 90d, oil 6mo, PC clean 6mo, trial-cancel countdowns)
+- [x] Upcoming & Recurring view (due soon / overdue)
 **Out of scope:** email auto-match (comes free once Sprints 4–5 file mail into the same pipeline).
 **Acceptance:**
-- [ ] Tests: cadence/next-due math, vendor match, price-hike flag
-- [ ] Smoke: second Spotify invoice at $12.99 flags the hike
-- [ ] Commit `feat(recurring): …` pushed
+- [x] Tests: cadence/next-due math, vendor match, price-hike flag — 49/49 green
+- [x] Smoke: second Spotify invoice at $12.99 flags the hike (real Ollama, WORKLOG evidence)
+- [x] Commit `feat(recurring): …` pushed
 
 ## Sprint 4 — Email ingestion (.eml zero-config)
 

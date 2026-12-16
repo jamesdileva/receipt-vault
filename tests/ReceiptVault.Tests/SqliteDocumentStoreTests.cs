@@ -7,7 +7,7 @@ namespace ReceiptVault.Tests;
 public sealed class SqliteDocumentStoreTests
 {
     [Fact]
-    public void Initialize_CreatesSchemaV2_AndIsIdempotent()
+    public void Initialize_CreatesSchemaV3_AndIsIdempotent()
     {
         using var vault = new TestVault();
         Assert.True(File.Exists(vault.Paths.DatabasePath));
@@ -17,7 +17,7 @@ public sealed class SqliteDocumentStoreTests
         conn.Open();
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "PRAGMA user_version;";
-        Assert.Equal(2, Convert.ToInt32(cmd.ExecuteScalar()));
+        Assert.Equal(3, Convert.ToInt32(cmd.ExecuteScalar()));
 
         vault.Store.Initialize(); // reopening an up-to-date DB is a no-op
         Assert.Equal(0, vault.Store.Count());
@@ -83,13 +83,17 @@ public sealed class SqliteDocumentStoreTests
         paths.EnsureCreated();
         try
         {
-            // Simulate a Sprint 1 vault: v1 documents table, user_version = 1.
+            // Simulate a Sprint 1 vault: v1 schema (documents + recurring_items), user_version = 1.
             using (var conn = new SqliteConnection($"Data Source={paths.DatabasePath}"))
             {
                 conn.Open();
                 using var cmd = conn.CreateCommand();
                 cmd.CommandText = """
                     CREATE TABLE documents (id INTEGER PRIMARY KEY, vendor TEXT);
+                    CREATE TABLE recurring_items (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, vendor TEXT,
+                        kind TEXT NOT NULL, amount REAL, cadence_days INTEGER NOT NULL,
+                        next_due_date TEXT NOT NULL, auto_renew INTEGER DEFAULT 1, notes TEXT);
                     INSERT INTO documents VALUES (1, 'Legacy');
                     PRAGMA user_version = 1;
                     """;
@@ -104,7 +108,7 @@ public sealed class SqliteDocumentStoreTests
             using (var cmd = conn2.CreateCommand())
             {
                 cmd.CommandText = "PRAGMA user_version;";
-                Assert.Equal(2, Convert.ToInt32(cmd.ExecuteScalar()));
+                Assert.Equal(3, Convert.ToInt32(cmd.ExecuteScalar()));
             }
             using (var cmd = conn2.CreateCommand())
             {
@@ -165,5 +169,92 @@ public sealed class SqliteDocumentStoreTests
         Assert.False(updated.NeedsReview);
         Assert.Empty(vault.Store.GetReviewQueue());
         Assert.Single(vault.Store.Search("Acme Updated")); // FTS rebuilt with new vendor
+    }
+
+    [Fact]
+    public void Initialize_V2Database_UpgradesToV3WithPaymentsTable()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "ReceiptVaultTests-" + Guid.NewGuid().ToString("N"));
+        var paths = new ReceiptVault.Core.VaultPaths(root);
+        paths.EnsureCreated();
+        try
+        {
+            using (var conn = new SqliteConnection($"Data Source={paths.DatabasePath}"))
+            {
+                conn.Open();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = """
+                    CREATE TABLE recurring_items (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, vendor TEXT,
+                        kind TEXT NOT NULL, amount REAL, cadence_days INTEGER NOT NULL,
+                        next_due_date TEXT NOT NULL, auto_renew INTEGER DEFAULT 1, notes TEXT);
+                    PRAGMA user_version = 2;
+                    """;
+                cmd.ExecuteNonQuery();
+            }
+
+            var store = new SqliteDocumentStore(paths, NullLogger<SqliteDocumentStore>.Instance);
+            store.Initialize();
+
+            using var conn2 = new SqliteConnection($"Data Source={paths.DatabasePath}");
+            conn2.Open();
+            using (var cmd = conn2.CreateCommand())
+            {
+                cmd.CommandText = "PRAGMA user_version;";
+                Assert.Equal(3, Convert.ToInt32(cmd.ExecuteScalar()));
+            }
+            using (var cmd = conn2.CreateCommand())
+            {
+                cmd.CommandText = """
+                    SELECT COUNT(*) FROM sqlite_master
+                    WHERE type = 'table' AND name = 'recurring_payments';
+                    """;
+                Assert.Equal(1, Convert.ToInt32(cmd.ExecuteScalar()));
+            }
+            Assert.Single(Directory.EnumerateFiles(root, "vault.db.bak-*"));
+        }
+        finally
+        {
+            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    [Fact]
+    public void Recurring_CrudAndPayments()
+    {
+        using var vault = new TestVault();
+        var item = new ReceiptVault.Core.Models.RecurringItem
+        {
+            Title = "Rent",
+            Vendor = "Landlord LLC",
+            Kind = ReceiptVault.Core.Models.RecurringItem.KindBill,
+            Amount = 1500m,
+            CadenceDays = 30,
+            NextDueDate = new DateOnly(2027, 1, 1),
+            AutoRenew = true,
+        };
+        var id = vault.Store.InsertRecurring(item);
+        Assert.True(id > 0);
+
+        var fetched = vault.Store.GetRecurringById(id)!;
+        Assert.Equal("Rent", fetched.Title);
+        Assert.Null(fetched.LastAmount);
+
+        fetched.Amount = 1600m;
+        fetched.LastAmount = 1500m;
+        fetched.LastPaidDate = new DateOnly(2026, 12, 1);
+        vault.Store.UpdateRecurring(fetched);
+        Assert.Equal(1600m, vault.Store.GetRecurringById(id)!.Amount);
+
+        vault.Store.InsertRecurringPayment(id, null, 1500m, new DateOnly(2026, 12, 1));
+        vault.Store.InsertRecurringPayment(id, null, 1600m, new DateOnly(2027, 1, 1));
+        var payments = vault.Store.GetPayments(id);
+        Assert.Equal(2, payments.Count);
+        Assert.Equal(1600m, payments[0].Amount); // newest first
+        Assert.Equal(new DateOnly(2027, 1, 1), payments[0].PaidDate);
+
+        vault.Store.DeleteRecurring(id);
+        Assert.Null(vault.Store.GetRecurringById(id));
+        Assert.Empty(vault.Store.GetPayments(id));
     }
 }

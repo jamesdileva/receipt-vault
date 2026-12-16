@@ -39,6 +39,8 @@
 | 2026-12-15 | Enrichment is async via `enrichment_queue`; regex wins total/date conflicts (`EnrichmentMerger`), LLM-only values flagged `*_unverified` | Filing never blocks on the LLM; deterministic-before-clever with Review Card as the human backstop |
 | 2026-12-15 | Schema v2 adds `documents.billing_cycle` + `review_flags`; default Ollama model `llama3.1:8b` (env `RECEIPTVAULT_OLLAMA_MODEL` / `RECEIPTVAULT_OLLAMA_URL` override) | Billing cycle has no v1 home; Review Card needs persisted uncertainty; installed-model default that actually resolves |
 | 2026-12-15 | Watcher debounce uses per-file `Timer`s, not `CancellationTokenSource` | Sprint 2 smoke hit `ObjectDisposedException` racing disposed CTS tokens; timers reset cleanly per event |
+| 2026-12-15 | Recurring matching runs inside enrichment (and Review save): vendor match within one cycle early, chores excluded from auto-match, price deltas flagged not auto-trusted | Subscription-ness is only known after AI enrichment; fuzzy vendor matching + due-date window avoids closing cycles on one-off purchases |
+| 2026-12-15 | Schema v3 adds `recurring_payments` history; migrations are an ordered step list applied from current `user_version` | Price-hike baseline needs last-paid amount even after later edits; step list keeps fresh/v1/v2 upgrades uniform |
 
 ## Dependency policy
 

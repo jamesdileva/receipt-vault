@@ -14,7 +14,8 @@ namespace ReceiptVault.Ingestion;
 public sealed class EnrichmentProcessor(
     IDocumentStore store,
     IAiExtractionService ai,
-    ILogger<EnrichmentProcessor> logger) : IDisposable
+    ILogger<EnrichmentProcessor> logger,
+    RecurringProcessor? recurring = null) : IDisposable
 {
     public const int MaxAttempts = 5;
 
@@ -59,6 +60,15 @@ public sealed class EnrichmentProcessor(
                 logger.LogInformation(
                     "Enriched document {Id}: vendor={Vendor} total={Total} flags={Flags}",
                     id, merged.Vendor, merged.TotalAmount, merged.ReviewFlags ?? "-");
+
+                // Sprint 3: subscription/bill invoices now feed the recurring engine.
+                if (recurring is not null)
+                {
+                    var enrichedDoc = store.GetById(id);
+                    var applied = enrichedDoc is null ? null : recurring.ApplyDocument(enrichedDoc);
+                    if (applied is not null)
+                        logger.LogInformation("Recurring: {Message}", applied.Message);
+                }
             }
             return enriched;
         }

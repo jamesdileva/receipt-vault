@@ -257,6 +257,91 @@
                     </Border>
                 </Grid>
             </TabItem>
+
+            <!-- Recurring bills, subscriptions & chores -->
+            <TabItem Header="Recurring">
+                <Grid Margin="4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="430" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <DockPanel Grid.Column="0">
+                        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" FontWeight="Bold"
+                                   Text="{Binding RecurringSummaryText}" />
+                        <ListBox ItemsSource="{Binding RecurringItems}"
+                                 SelectedItem="{Binding SelectedRecurringItem}"
+                                 DisplayMemberPath="DisplayText" />
+                    </DockPanel>
+
+                    <Border Grid.Column="2" BorderBrush="LightGray" BorderThickness="1" CornerRadius="4" Padding="12">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Top">
+                                <TextBlock Text="{Binding RecDueInfoText}" FontWeight="Bold" Foreground="DarkGreen" Margin="0,0,0,6" />
+                                <TextBlock Foreground="DimGray" Margin="0,0,0,8">
+                                    <Run Text="Last paid/matched: " />
+                                    <Run Text="{Binding SelectedRecurringItem.LastPaidDate, StringFormat=yyyy-MM-dd}" />
+                                    <Run Text="   Last amount: " />
+                                    <Run Text="{Binding SelectedRecurringItem.LastAmount, StringFormat=0.00}" />
+                                </TextBlock>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="110" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Title" VerticalAlignment="Center" Margin="0,3" />
+                                    <TextBox Grid.Row="0" Grid.Column="1" Margin="0,3" Text="{Binding RecTitle, UpdateSourceTrigger=PropertyChanged}" />
+
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Vendor" VerticalAlignment="Center" Margin="0,3" />
+                                    <TextBox Grid.Row="1" Grid.Column="1" Margin="0,3" Text="{Binding RecVendor, UpdateSourceTrigger=PropertyChanged}" />
+
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Kind" VerticalAlignment="Center" Margin="0,3" />
+                                    <ComboBox Grid.Row="2" Grid.Column="1" Margin="0,3"
+                                              ItemsSource="{Binding RecKindOptions}" SelectedItem="{Binding RecKind}" />
+
+                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Amount" VerticalAlignment="Center" Margin="0,3" />
+                                    <TextBox Grid.Row="3" Grid.Column="1" Margin="0,3" Text="{Binding RecAmountText, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="Expected amount (blank for chores)" />
+
+                                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Every (days)" VerticalAlignment="Center" Margin="0,3" />
+                                    <TextBox Grid.Row="4" Grid.Column="1" Margin="0,3" Text="{Binding RecCadenceText, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="30 = monthly, 90 = quarterly, 365 = yearly, 90 = HVAC filter, 180 = oil change" />
+
+                                    <TextBlock Grid.Row="5" Grid.Column="0" Text="Next due" VerticalAlignment="Center" Margin="0,3" />
+                                    <TextBox Grid.Row="5" Grid.Column="1" Margin="0,3" Text="{Binding RecNextDueText, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="YYYY-MM-DD" />
+
+                                    <TextBlock Grid.Row="6" Grid.Column="0" Text="Notes" VerticalAlignment="Center" Margin="0,3" />
+                                    <TextBox Grid.Row="6" Grid.Column="1" Margin="0,3" Height="44" TextWrapping="Wrap" AcceptsReturn="True"
+                                             Text="{Binding RecNotes, UpdateSourceTrigger=PropertyChanged}" />
+                                </Grid>
+
+                                <CheckBox Content="Auto-renew" IsChecked="{Binding RecAutoRenew}" Margin="110,6,0,0" />
+
+                                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                    <Button Content="＋ New item" Command="{Binding NewRecurringCommand}" Padding="12,4" Margin="0,0,8,0" />
+                                    <Button Content="Save" Command="{Binding SaveRecurringCommand}" Padding="12,4" Margin="0,0,8,0" FontWeight="Bold" />
+                                    <Button Content="Mark paid / done today" Command="{Binding CompleteRecurringCommand}" Padding="12,4" Margin="0,0,8,0" />
+                                    <Button Content="Open matched receipt" Command="{Binding OpenRecurringDocumentCommand}" Padding="12,4" Margin="0,0,8,0" />
+                                    <Button Content="Delete" Command="{Binding DeleteRecurringCommand}" Padding="12,4" Foreground="DarkRed" />
+                                </StackPanel>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
         </TabControl>
 
         <!-- Status bar -->

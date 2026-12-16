@@ -59,6 +59,36 @@ public sealed class EnrichmentProcessorTests
     }
 
     [Fact]
+    public async Task EnrichedSubscription_CreatesRecurringItem()
+    {
+        using var vault = new TestVault();
+        var doc = vault.SampleDocument();
+        doc.TotalAmount = 11.99m; // regex total agrees with the LLM below (merger keeps regex on conflict)
+        var id = vault.Store.Insert(doc);
+        vault.Store.EnqueueEnrichment(id);
+
+        var ai = new StubAi
+        {
+            Handler = _ => new AiExtractionResult(
+                Vendor: "Spotify", PurchaseDate: doc.PurchaseDate, TotalAmount: 11.99m, Currency: "USD",
+                Category: "Software/Subscription", DocType: "subscription", BillingCycle: "Monthly",
+                WarrantyMonths: null, ItemsSummary: "Premium subscription"),
+        };
+        using var processor = new EnrichmentProcessor(
+            vault.Store, ai, NullLogger<EnrichmentProcessor>.Instance,
+            new RecurringProcessor(vault.Store, NullLogger<RecurringProcessor>.Instance));
+
+        Assert.Equal(1, await processor.ProcessPendingAsync());
+
+        var item = Assert.Single(vault.Store.GetAllRecurring());
+        Assert.Equal("Spotify", item.Title);
+        Assert.Equal(11.99m, item.Amount);
+        Assert.Equal(30, item.CadenceDays);
+        Assert.Equal(doc.PurchaseDate.AddDays(30), item.NextDueDate);
+        Assert.Single(vault.Store.GetPayments(item.Id));
+    }
+
+    [Fact]
     public async Task FiledDocument_IsQueuedWithReturnDeadline()
     {
         using var vault = new TestVault();

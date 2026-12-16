@@ -47,4 +47,22 @@ public interface IDocumentStore
 
     /// <summary>Documents whose warranty has not yet expired, soonest expiry first.</summary>
     IReadOnlyList<DocumentRecord> GetActiveWarranties(DateOnly today, int limit = 500);
+
+    // ── Sprint 3: recurring bills, subscriptions & chores ──────────────────
+
+    long InsertRecurring(RecurringItem item);
+
+    void UpdateRecurring(RecurringItem item);
+
+    void DeleteRecurring(long id);
+
+    /// <summary>All recurring items, soonest due first.</summary>
+    IReadOnlyList<RecurringItem> GetAllRecurring();
+
+    RecurringItem? GetRecurringById(long id);
+
+    /// <summary>Matched-invoice history for an item, newest payment first.</summary>
+    IReadOnlyList<RecurringPayment> GetPayments(long recurringItemId);
+
+    long InsertRecurringPayment(long recurringItemId, long? documentId, decimal? amount, DateOnly paidDate);
 }
