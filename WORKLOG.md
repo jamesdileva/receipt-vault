@@ -32,7 +32,7 @@ UI gains Review tab (editable vendor/date/total/currency/category/type/cycle/sum
   `total_unverified` — merger behaved as designed.) Smoke vault deleted afterwards.
 - "Kill Ollama mid-drop" covered by mocked-down queue tests (did not stop the user's live Ollama).
 
-**Commit:** `feat(ai): …` *(hash filled in the follow-up docs commit — see git log)*
+**Commit:** `288d488` `feat(ai): Ollama enrichment queue, regex cross-check merger, Review Card and warranties (Sprint 2)` — pushed to `main` (this hash-fill is the follow-up docs commit).
 
 ---
 
