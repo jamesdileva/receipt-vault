@@ -1,0 +1,62 @@
+<Window x:Class="ReceiptVault.Views.FirstRunWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Welcome to Receipt Vault" Width="660" SizeToContent="Height"
+        ResizeMode="NoResize" WindowStartupLocation="CenterScreen">
+    <StackPanel Margin="20">
+        <TextBlock FontSize="20" FontWeight="Bold" Text="Welcome to Receipt Vault" />
+        <TextBlock TextWrapping="Wrap" Margin="0,8,0,0" FontSize="13"
+                   Text="Your local receipt, bill and warranty vault — 100% on this PC. Receipts you drop into the vault Inbox are filed, renamed and searchable; nothing leaves the machine." />
+
+        <TextBlock FontWeight="Bold" Margin="0,16,0,4" Text="Vault folder" />
+        <TextBlock TextWrapping="Wrap" Foreground="DimGray"
+                   Text="Receipt files live here as plain PDFs/PNGs in YYYY\MM folders (never inside the database). Default is Documents\ReceiptVault." />
+        <Grid Margin="0,6,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox Grid.Column="0" x:Name="VaultPathTextBox" VerticalContentAlignment="Center" />
+            <Button Grid.Column="1" Content="Browse…" Click="Browse_Click" Padding="12,4" Margin="8,0,0,0" />
+        </Grid>
+
+        <TextBlock FontWeight="Bold" Margin="0,16,0,4" Text="Local AI (Ollama) — optional" />
+        <TextBlock x:Name="OllamaStatusText" TextWrapping="Wrap" Foreground="DimGray" Text="Checking Ollama…" />
+
+        <CheckBox x:Name="ImapEnableCheckBox" Content="Set up IMAP email sync now (optional)" Margin="0,16,0,0"
+                  Checked="ImapEnable_Changed" Unchecked="ImapEnable_Changed" />
+        <StackPanel x:Name="ImapPanel" Visibility="Collapsed" Margin="0,8,0,0">
+            <TextBlock TextWrapping="Wrap" Foreground="DimGray"
+                       Text="Read-only sync of one folder (usually Receipts). Use an app-specific password, not your account password — the Help &amp; email setup tab walks through Gmail/Outlook setup. The password is stored only in Windows Credential Manager." />
+            <Grid Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="110" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Server" VerticalAlignment="Center" Margin="0,3" />
+                <TextBox Grid.Row="0" Grid.Column="1" x:Name="ImapHostTextBox" Margin="0,3" Text="imap.gmail.com" />
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Port" VerticalAlignment="Center" Margin="0,3" />
+                <TextBox Grid.Row="1" Grid.Column="1" x:Name="ImapPortTextBox" Margin="0,3" Text="993" />
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Username" VerticalAlignment="Center" Margin="0,3" />
+                <TextBox Grid.Row="2" Grid.Column="1" x:Name="ImapUsernameTextBox" Margin="0,3" ToolTip="Full email address" />
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="App password" VerticalAlignment="Center" Margin="0,3" />
+                <PasswordBox Grid.Row="3" Grid.Column="1" x:Name="ImapPasswordBox" Margin="0,3" />
+                <TextBlock Grid.Row="4" Grid.Column="0" Text="Folder" VerticalAlignment="Center" Margin="0,3" />
+                <ComboBox Grid.Row="4" Grid.Column="1" x:Name="ImapFolderCombo" Margin="0,3" IsEditable="True" Text="Receipts" />
+            </Grid>
+            <Button Content="Test connection &amp; list folders" Click="TestImap_Click" HorizontalAlignment="Left" Padding="12,4" Margin="110,8,0,0" />
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button Content="Skip for now" Click="Skip_Click" Padding="14,6" Margin="0,0,10,0" />
+            <Button Content="Continue" Click="Continue_Click" Padding="14,6" FontWeight="Bold" IsDefault="True" />
+        </StackPanel>
+    </StackPanel>
+</Window>

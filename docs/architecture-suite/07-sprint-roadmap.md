@@ -107,17 +107,17 @@ blueprints preserved in `docs/blueprints/`, decisions: .NET 10 WPF single-file e
 - [x] Smoke: grabber screenshot → filed document (`ReceiptVault.exe --add` while app running)
 - [x] Commit `feat(export): …` pushed
 
-## Sprint 7 — Single-file exe release (V1.0)
+## Sprint 7 — Single-file exe release (V1.0) ✅
 
 **Goal:** One `ReceiptVault.exe` anyone can run.
 **In scope:**
-- [ ] `dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true`; size/startup sanity
-- [ ] First-run wizard (vault folder picker, optional Ollama detect, optional IMAP)
-- [ ] Clean-machine smoke (no SDK installed), migration-upgrade smoke on a Sprint 1 vault
-- [ ] README build/run sections finalised; CHANGELOG `[1.0.0]`; tag `v1.0.0`, GitHub release with the exe
+- [x] `dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true`; size/startup sanity
+- [x] First-run wizard (vault folder picker, optional Ollama detect, optional IMAP)
+- [x] Clean-machine smoke (no SDK installed), migration-upgrade smoke on a Sprint 1 vault
+- [x] README build/run sections finalised; CHANGELOG `[1.0.0]`; tag `v1.0.0`, GitHub release with the exe
 **Acceptance:**
-- [ ] All `08-testing-qa.md` smoke items pass on the published exe
-- [ ] Commit `chore(release): v1.0.0` pushed; WORKLOG closed out
+- [x] All `08-testing-qa.md` smoke items pass on the published exe (each item exercised across Sprint 1–7 smokes; final clean-folder + migration run in WORKLOG)
+- [x] Commit `chore(release): v1.0.0` pushed; WORKLOG closed out
 
 ## Sprint 8 — Polish pass + audit (final, requested 2026-12-15)
 

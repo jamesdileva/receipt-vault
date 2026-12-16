@@ -6,7 +6,13 @@ Drop any receipt PDF, screenshot, invoice, warranty card, or emailed receipt int
 
 Zero cloud accounts. Zero bank-linking. Your files stay as plain PDFs/PNGs in ordinary Windows folders — never trapped in a database blob.
 
-> **Status:** Sprint 6 implemented — everything above plus tax-time CSV/ZIP export, double-charge guard, and OCR Grabber handoff (`ReceiptVault.exe --add <file>`). Next: Sprint 7 (single-file `.exe` V1.0 release), then Sprint 8 (polish + audit). See the [sprint roadmap](docs/architecture-suite/07-sprint-roadmap.md).
+> **Status:** **V1.0 released** — Core Vault + Ollama enrichment + Review/warranties + recurring + email (`.eml` drops and automatic read-only IMAP sync) + CSV/ZIP export + double-charge guard + OCR Grabber handoff. Next: Sprint 8 (polish + audit). See the [sprint roadmap](docs/architecture-suite/07-sprint-roadmap.md).
+
+## Download
+
+Grab `ReceiptVault-1.0.0-win-x64.zip` from the [latest GitHub release](https://github.com/jamesdileva/receipt-vault/releases/latest),
+extract anywhere, and run `ReceiptVault.exe` — no installer, and no .NET runtime needed (self-contained).
+First run shows a short wizard: pick your vault folder, see whether local Ollama was detected, optionally set up IMAP email sync. Everything else (Inbox folder, database) is created for you.
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-success.svg)
 

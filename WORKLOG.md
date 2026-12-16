@@ -3,6 +3,37 @@
 Running log of sprints, decisions, and verification evidence. Newest first.
 Every sprint entry must include: date · goal · scope · test/verify evidence · commit.
 
+## 2026-12-15 — Sprint 7: Single-file exe release (V1.0) ✅
+
+**Goal:** One `ReceiptVault.exe` anyone can run; tag + GitHub release.
+**Scope (in):** self-contained single-file publish; first-run wizard (vault picker, Ollama detect,
+optional IMAP); clean-machine + Sprint-1-vault migration smokes; README/CHANGELOG `[1.0.0]`, tag, release.
+**Out:** installer/MSIX (deliberately zip-and-run), code-signing (noted as post-V1 option).
+
+**Implemented:** Core `AppSettingsStore` (%LocalAppData%\ReceiptVault\settings.json — vault root +
+mbox path, corrupt-file tolerant; VM migrates the Sprint-5 vault-local mbox setting on first load);
+`FirstRunWindow` wizard (folder browse, live Ollama probe with model list via `OllamaProbe`, optional
+IMAP test-then-save with fingerprint guard so untested edits can't be saved; shown once — no saved
+root and no existing vault.db — Continue/Skip both dismiss permanently and persist the chosen root);
+App startup resolves the configured vault before CLI `--add` handling and applies wizard IMAP setup
+(insert source + Credential Manager save) after store init; wizard-close shutdown bug found in smoke
+fixed via explicit shutdown mode until the main window shows. Assembly/product version 1.0.0.
+
+**Test + Verify:**
+- `dotnet build -c Release` — **0 warnings**; `dotnet test` — **72/72 passed** (settings round-trip/corrupt).
+- Wizard smoke (published exe, no settings/no vault): "Welcome to Receipt Vault" appears; dismissing
+  it lands on the main window, settings.json saved with the chosen root, vault.db created, clean exit.
+  (First attempt exposed the wizard-close shutdown bug above; fixed and re-smoked clean.)
+- Clean-machine + migration smoke: publish output copied to a fresh folder, launched with PATH
+  stripped of any dotnet directory; Sprint-1-format vault (schema v1, 1 document) upgraded automatically
+  to **v4** with `vault.db.bak-*` backup, original document preserved, newly dropped receipt filed
+  (2 docs), clean exit 0. Settings/temp artifacts restored and removed afterwards.
+- Release: `v1.0.0` tag + GitHub release asset `ReceiptVault-1.0.0-win-x64.zip` (exe + native DLLs, no PDBs).
+
+**Commit:** `chore(release): v1.0.0` *(hash filled in the follow-up docs commit — see git log)*
+
+---
+
 ## 2026-12-15 — Sprint 6: Export, Grabber handoff & repo polish ✅
 
 **Goal:** Tax-time export, Grabber integration, double-charge guard, OSS hygiene.

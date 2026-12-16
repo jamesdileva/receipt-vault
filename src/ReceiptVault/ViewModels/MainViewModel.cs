@@ -29,6 +29,7 @@ public sealed partial class MainViewModel(
     ImapSyncService imapSync,
     ICredentialStore credentials,
     MboxPollService mboxPoller,
+    AppSettingsStore appSettings,
     ILogger<MainViewModel> logger) : ObservableObject
 {
     [ObservableProperty] private string _searchText = string.Empty;
@@ -735,35 +736,33 @@ public sealed partial class MainViewModel(
         finally { IsBusy = false; }
     }
 
-    // Vault-local settings (paths only — never secrets): settings.json beside vault.db.
-    private string SettingsFilePath => Path.Combine(paths.Root, "settings.json");
-
+    // App settings live in %LocalAppData%\ReceiptVault\settings.json (paths only — never secrets).
     private void LoadSettings()
     {
-        try
-        {
-            if (!File.Exists(SettingsFilePath)) return;
-            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(SettingsFilePath));
-            if (doc.RootElement.TryGetProperty("mboxPath", out var value))
-                MboxPath = value.GetString() ?? string.Empty;
-        }
-        catch (Exception ex)
-        {
-            logger.LogDebug(ex, "Could not load settings.json");
-        }
+        var settings = appSettings.Load();
+        MboxPath = settings.MboxPath ?? ReadLegacyVaultMboxPath() ?? string.Empty;
     }
 
     private void SaveSettings()
     {
+        try { appSettings.Save(new AppSettings(paths.Root, MboxPath.Trim())); }
+        catch (Exception ex) { logger.LogDebug(ex, "Could not save app settings"); }
+    }
+
+    /// <summary>Sprint 5 stored the mbox path in the vault's settings.json — migrate it once.</summary>
+    private string? ReadLegacyVaultMboxPath()
+    {
         try
         {
-            paths.EnsureCreated();
-            var json = System.Text.Json.JsonSerializer.Serialize(new { mboxPath = MboxPath.Trim() });
-            File.WriteAllText(SettingsFilePath, json);
+            var legacy = Path.Combine(paths.Root, "settings.json");
+            if (!File.Exists(legacy)) return null;
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(legacy));
+            return doc.RootElement.TryGetProperty("mboxPath", out var value) ? value.GetString() : null;
         }
         catch (Exception ex)
         {
-            logger.LogDebug(ex, "Could not save settings.json");
+            logger.LogDebug(ex, "Could not read legacy vault settings.json");
+            return null;
         }
     }
 

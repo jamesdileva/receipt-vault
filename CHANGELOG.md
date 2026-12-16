@@ -5,7 +5,12 @@ All notable changes to Receipt Vault. Format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-15
+
 ### Added
+- **Sprint 7 — V1.0 release:** first-run wizard (vault folder picker, live Ollama detection,
+  optional IMAP test/save — shown once), app settings in `%LocalAppData%\ReceiptVault\settings.json`,
+  assembly/product version 1.0.0, single-file self-contained publish verified on a clean folder.
 - **Sprint 6 — Export, Grabber handoff & repo polish:** CSV/ZIP-bundle export filtered by
   date range + category (manifest CSV inside the ZIP, missing files reported), double-charge
   guard (Vendor+Date+Total + receipt-text similarity: same receipt → `_duplicates` quarantine,
