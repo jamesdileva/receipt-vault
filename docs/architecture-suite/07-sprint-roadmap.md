@@ -119,21 +119,21 @@ blueprints preserved in `docs/blueprints/`, decisions: .NET 10 WPF single-file e
 - [x] All `08-testing-qa.md` smoke items pass on the published exe (each item exercised across Sprint 1–7 smokes; final clean-folder + migration run in WORKLOG)
 - [x] Commit `chore(release): v1.0.0` pushed; WORKLOG closed out
 
-## Sprint 8 — Polish pass + audit (final, requested 2026-12-15)
+## Sprint 8 — Polish pass + audit (final, requested 2026-12-15) ✅
 
 **Goal:** Harden and tidy everything before calling V1 done — no new features.
 **In scope:**
-- [ ] UX polish: empty states, error messages, keyboard flows, Help tab accuracy vs. shipped behaviour
-- [ ] Code audit: warnings-as-errors pass, dead code, logging redaction re-check, dependency versions pinned/current (incl. CI actions v4→v5)
-- [ ] Security/privacy audit (`06-security-privacy.md`): secrets scan of repo, `.gitignore` re-verification, DPAPI/IMAP/tracking-pixel paths re-tested
-- [ ] Data audit: migration chain v1→latest tested from a Sprint 1 vault; backup-before-upgrade verified
-- [ ] Docs audit: README/suite/AGENTS vs. actual commands, features, and screenshots/steps; remove stale "planned" wording
-- [ ] Full regression: build + tests + clean-room exe smoke (Inbox, OCR, AI queue, recurring, email, export) with evidence in WORKLOG
+- [x] UX polish: empty states, error messages, keyboard flows, Help tab accuracy vs. shipped behaviour (+ **dark mode** toggle, added mid-sprint at user request)
+- [x] Code audit: warnings-as-errors pass, dead code, logging redaction re-check, dependency versions pinned/current (incl. CI actions v4→v5)
+- [x] Security/privacy audit (`06-security-privacy.md`): secrets scan of repo, `.gitignore` re-verification, DPAPI/IMAP/tracking-pixel paths re-tested
+- [x] Data audit: migration chain v1→latest tested from a Sprint 1 vault; backup-before-upgrade verified
+- [x] Docs audit: README/suite/AGENTS vs. actual commands, features, and screenshots/steps; remove stale "planned" wording
+- [x] Full regression: build + tests + clean-room exe smoke (Inbox, OCR, AI queue, recurring, email, export) with evidence in WORKLOG
 **Out of scope:** new features (file follow-ups as issues/new sprints instead).
 **Acceptance:**
-- [ ] Audit checklist results recorded in WORKLOG (pass/fixed/noted)
-- [ ] `dotnet build` warning-clean, `dotnet test` green, CI green
-- [ ] Commit `chore(polish): …` pushed; working tree clean
+- [x] Audit checklist results recorded in WORKLOG (pass/fixed/noted) — follow-ups filed as issues #1–#3
+- [x] `dotnet build` warning-clean (now warnings-as-errors), `dotnet test` green, CI green
+- [x] Commit `chore(polish): …` pushed; working tree clean
 
 ---
 

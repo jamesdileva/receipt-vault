@@ -49,6 +49,7 @@ vault.db-*
 !docs/**/*.png
 
 # ── Secrets ──────────────────────────────────────────────────────────────
+/settings.json
 .env
 .env.*
 !.env.example

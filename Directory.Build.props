@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- Sprint 8 audit: warnings are errors everywhere (build, publish, CI). -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>

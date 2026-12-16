@@ -6,7 +6,7 @@ Drop any receipt PDF, screenshot, invoice, warranty card, or emailed receipt int
 
 Zero cloud accounts. Zero bank-linking. Your files stay as plain PDFs/PNGs in ordinary Windows folders — never trapped in a database blob.
 
-> **Status:** **V1.0 released** — Core Vault + Ollama enrichment + Review/warranties + recurring + email (`.eml` drops and automatic read-only IMAP sync) + CSV/ZIP export + double-charge guard + OCR Grabber handoff. Next: Sprint 8 (polish + audit). See the [sprint roadmap](docs/architecture-suite/07-sprint-roadmap.md).
+> **Status:** **V1.0 released** — Core Vault + Ollama enrichment + Review/warranties + recurring + email (`.eml` drops and automatic read-only IMAP sync) + CSV/ZIP export + double-charge guard + OCR Grabber handoff. Sprint 8 polish+audit (incl. dark mode) is complete on `main` and will ride the next release. See the [sprint roadmap](docs/architecture-suite/07-sprint-roadmap.md).
 
 ## Download
 
@@ -21,7 +21,7 @@ First run shows a short wizard: pick your vault folder, see whether local Ollama
 - **vs. Paperless-ngx:** No Docker, database server, or Linux/NAS maintenance — a native Windows app with SQLite and a watched folder in one executable.
 - **vs. Rocket Money / subscription trackers:** No bank credentials (no Plaid), no subscription fee to tell you what you pay for. It reads *your own* invoices locally and works for cash, card, PayPal, and crypto purchases alike.
 
-## Planned features
+## Features
 
 | Area | What |
 |---|---|
@@ -59,7 +59,7 @@ Full detail: [architecture suite](docs/architecture-suite/) — overview, archit
 - **MailKit/MimeKit** (IMAP/MIME), **HtmlAgilityPack** + **WebView2** (HTML email → PDF, tracking-pixel block)
 - **MVVM** — CommunityToolkit.Mvvm
 
-## Requirements (planned)
+## Requirements
 
 - Windows 10/11 (x64)
 - [.NET 10 SDK](https://dotnet.microsoft.com/download) (build only — released `.exe` is self-contained)

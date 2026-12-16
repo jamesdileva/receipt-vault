@@ -110,7 +110,7 @@ public sealed class ImapSyncService(
             if (!EmailSubjectFilter.ShouldSync(message.Subject))
             {
                 skippedSubject++;
-                logger.LogInformation("Skipped shipping notice (UID {Uid}): {Subject}", message.Uid, message.Subject);
+                logger.LogInformation("Skipped shipping notice (UID {Uid}) by subject filter", message.Uid);
                 store.UpdateEmailSourceSync(source.Id, message.Uid);
                 lastUid = message.Uid;
                 continue;

@@ -67,9 +67,11 @@ Created event → debounce ~500 ms → exclusive-read retry loop
 ## Deployment
 
 - **Dev:** `dotnet run` / `dotnet build -c Release` (needs .NET 10 SDK).
-- **Shipped:** `dotnet publish -r win-x64 --self-contained -p:PublishSingleFile=true`
-  → one `ReceiptVault.exe`; first run creates `Documents\ReceiptVault\` +
-  `vault.db`, shows folder-picker/connection wizard if the user wants IMAP.
+- **Shipped (V1.0):** `dotnet publish -r win-x64 --self-contained -p:PublishSingleFile=true`
+  → `ReceiptVault.exe` plus a few native DLLs beside it (WPF/WebView2/SQLite) — ship the
+  folder as one ZIP (see the GitHub release). First run shows the setup wizard (vault folder,
+  Ollama detection, optional IMAP), then creates the vault + `vault.db` at the chosen root;
+  the chosen root persists in `%LocalAppData%\ReceiptVault\settings.json`.
 - **Runtime data:** vault files + `vault.db` in the user's Documents;
   logs (redacted) under `%LocalAppData%\ReceiptVault\logs\`.
 

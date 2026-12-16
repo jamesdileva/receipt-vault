@@ -53,6 +53,7 @@ public partial class App : Application
         var defaultPaths = new VaultPaths();
         var configuredPaths = new VaultPaths(
             string.IsNullOrWhiteSpace(appSettings.VaultRoot) ? null : appSettings.VaultRoot);
+        ThemeService.Apply(appSettings.DarkTheme);
 
         if (InboxHandoff.TryParseAddArgs(e.Args, configuredPaths.InboxDir, out var handoffFiles, out var handoffInbox))
         {

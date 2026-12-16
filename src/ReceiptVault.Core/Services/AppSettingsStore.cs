@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace ReceiptVault.Core.Services;
 
 /// <summary>App-level settings (Sprint 7): where the vault lives + Thunderbird mbox path. Never secrets.</summary>
-public sealed record AppSettings(string? VaultRoot, string? MboxPath);
+public sealed record AppSettings(string? VaultRoot, string? MboxPath, bool DarkTheme = false);
 
 /// <summary>
 /// Persists <see cref="AppSettings"/> as JSON at
@@ -27,7 +27,9 @@ public sealed class AppSettingsStore(string filePath)
             using var doc = JsonDocument.Parse(File.ReadAllText(FilePath));
             return new AppSettings(
                 GetString(doc.RootElement, "VaultRoot"),
-                GetString(doc.RootElement, "MboxPath"));
+                GetString(doc.RootElement, "MboxPath"),
+                DarkTheme: doc.RootElement.TryGetProperty("DarkTheme", out var dark) &&
+                           dark.ValueKind == JsonValueKind.True);
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {

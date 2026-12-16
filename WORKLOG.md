@@ -3,6 +3,22 @@
 Running log of sprints, decisions, and verification evidence. Newest first.
 Every sprint entry must include: date · goal · scope · test/verify evidence · commit.
 
+## 2026-12-15 — Sprint 8: Polish pass + audit (final) ✅
+
+**Goal:** Harden/tidy V1 — no new features (dark mode added mid-sprint at user request, then folder rename queued after commit).
+**Audit checklist (pass / fixed / noted):**
+- **Security/privacy — PASS after fixes:** secrets grep clean in `src/` (only variable names); tracked binaries = synthetic OCR fixture only; `.gitignore` verified (`vault.db`, receipts, `/settings.json` added); DPAPI round-trip + IMAP EXAMINE/BODY.PEEK + tracker-block paths covered by tests/smokes. **Fixed:** email subjects removed from two Information logs (Message-ID/UID only).
+- **Code — PASS after fixes:** `TreatWarningsAsErrors` via `Directory.Build.props` (build clean incl. WPF temp projects); dead `EmailMessageRecord` removed; no TODO/FIXME in `src/`; production packages all current (`dotnet list --outdated`), test packages bumped (Test.Sdk 18.13.0, coverlet 10.1.1, runner 4.0.2 — suite green); CI actions checkout/setup-dotnet **v4→v5** (Node 20 deprecation gone).
+- **Data — PASS:** new committed full-chain test rebuilds an authentic v1 schema and migrates v1→v4 preserving the document + FTS search, with backup; Sprint 7 live v1-vault smoke already evidenced.
+- **UX — FIXED/POLISHED:** empty states on all five lists; Ctrl+F focuses search, Esc clears; Help tab gained export/keyboard/wizard notes and IMAP wording now matches shipped behaviour; **dark mode** (header toggle, persisted; shared-brush `ThemeService` — regression smoke caught frozen-XAML-brush mutation crash, fixed by replacing resource brushes; dark-preference launch verified).
+- **Docs — PASS after fixes:** README "Planned features/Requirements (planned)" → shipped wording; deployment section now states exe + native DLLs in the release ZIP and the first-run wizard/settings locations accurately.
+- **Regression — PASS:** build 0 warnings (as errors), **73/73 tests**, clean-room published-exe smoke in one session: Inbox txt filed → Grabber CLI PNG filed by OCR → subscription txt enriched by real Ollama → recurring item auto-created → `.eml` attachment filed with provenance (4 docs, 1 recurring, 1 email row); dark-mode launch clean. (First regression attempt ran the stale Sprint 7 binary due to a Help-XAML typo — an unclosed TextBlock caught by the publish build — fixed and re-run.)
+- **Follow-ups filed (out of scope):** #1 IMAP IDLE push instead of polling, #2 code-signing the exe, #3 OAuth2 IMAP for Workspace/Advanced Protection.
+
+**Commit:** `chore(polish): …` *(hash filled in the follow-up docs commit — see git log)*
+
+---
+
 ## 2026-12-15 — Sprint 7: Single-file exe release (V1.0) ✅
 
 **Goal:** One `ReceiptVault.exe` anyone can run; tag + GitHub release.

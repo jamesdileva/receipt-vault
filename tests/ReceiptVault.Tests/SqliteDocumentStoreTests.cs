@@ -307,4 +307,88 @@ public sealed class SqliteDocumentStoreTests
         Assert.Null(vault.Store.GetEmailSourceById(id));
         Assert.Empty(vault.Store.GetEmailSources());
     }
+
+    [Fact]
+    public void Initialize_FullChainFromRealV1Schema_PreservesDocumentAndBacksUp()
+    {
+        // Sprint 8 audit: rebuild an authentic Sprint-1 (v1) vault and run the whole
+        // migration chain v1 -> v2 -> v3 -> v4 through the production store.
+        var root = Path.Combine(Path.GetTempPath(), "ReceiptVaultTests-" + Guid.NewGuid().ToString("N"));
+        var paths = new ReceiptVault.Core.VaultPaths(root);
+        paths.EnsureCreated();
+        try
+        {
+            using (var conn = new SqliteConnection($"Data Source={paths.DatabasePath}"))
+            {
+                conn.Open();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = """
+                    CREATE TABLE documents (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT, file_hash TEXT UNIQUE NOT NULL,
+                        relative_path TEXT NOT NULL, vendor TEXT NOT NULL, purchase_date TEXT NOT NULL,
+                        total_amount REAL, currency TEXT DEFAULT 'USD', category TEXT, doc_type TEXT,
+                        warranty_expires TEXT, return_expires TEXT, items_summary TEXT,
+                        raw_ocr_text TEXT, needs_review INTEGER DEFAULT 1,
+                        source_type TEXT DEFAULT 'file', email_message_id TEXT UNIQUE,
+                        email_subject TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+                    CREATE VIRTUAL TABLE documents_fts USING fts5(
+                        vendor, items_summary, raw_ocr_text, content='documents', content_rowid='id');
+                    CREATE TABLE recurring_items (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, vendor TEXT,
+                        kind TEXT NOT NULL, amount REAL, cadence_days INTEGER NOT NULL,
+                        next_due_date TEXT NOT NULL, auto_renew INTEGER DEFAULT 1, notes TEXT);
+                    CREATE TABLE email_sources (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT, account_label TEXT NOT NULL,
+                        imap_host TEXT NOT NULL, imap_port INTEGER DEFAULT 993, username TEXT NOT NULL,
+                        folder_name TEXT NOT NULL, last_synced_uid INTEGER DEFAULT 0, last_synced_at TEXT);
+                    CREATE TABLE enrichment_queue (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        document_id INTEGER NOT NULL REFERENCES documents(id),
+                        status TEXT NOT NULL DEFAULT 'pending', attempts INTEGER DEFAULT 0,
+                        created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+                    INSERT INTO documents (file_hash, relative_path, vendor, purchase_date, total_amount,
+                        currency, items_summary, raw_ocr_text, needs_review)
+                    VALUES ('chainhash', '2026\01\sprint1-receipt.txt', 'ACME PARTS STORE',
+                        '2026-01-15', 9.99, 'USD', 'Thermal Paste Tube',
+                        'ACME PARTS STORE thermal paste total 9.99', 1);
+                    INSERT INTO documents_fts (rowid, vendor, items_summary, raw_ocr_text)
+                    VALUES (1, 'ACME PARTS STORE', 'Thermal Paste Tube',
+                        'ACME PARTS STORE thermal paste total 9.99');
+                    PRAGMA user_version = 1;
+                    """;
+                cmd.ExecuteNonQuery();
+            }
+
+            var store = new SqliteDocumentStore(paths, NullLogger<SqliteDocumentStore>.Instance);
+            store.Initialize();
+
+            using var conn2 = new SqliteConnection($"Data Source={paths.DatabasePath}");
+            conn2.Open();
+            using (var cmd = conn2.CreateCommand())
+            {
+                cmd.CommandText = "PRAGMA user_version;";
+                Assert.Equal(SqliteDocumentStore.LatestVersion, Convert.ToInt32(cmd.ExecuteScalar()));
+            }
+
+            var doc = Assert.Single(store.GetAll());
+            Assert.Equal("ACME PARTS STORE", doc.Vendor);
+            Assert.Equal(9.99m, doc.TotalAmount);
+            Assert.Equal(new DateOnly(2026, 1, 15), doc.PurchaseDate);
+            Assert.Single(store.Search("thermal paste"));
+            Assert.Single(Directory.EnumerateFiles(root, "vault.db.bak-*"));
+
+            // Newer tables/columns exist and are usable.
+            Assert.True(store.TryRecordEmailMessage("chain@x.example", "hi", "eml", null));
+            var itemId = store.InsertRecurring(new ReceiptVault.Core.Models.RecurringItem
+            {
+                Title = "Rent", Kind = "bill", Amount = 1500m, CadenceDays = 30,
+                NextDueDate = new DateOnly(2026, 2, 1),
+            });
+            Assert.True(itemId > 0);
+        }
+        finally
+        {
+            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
+    }
 }

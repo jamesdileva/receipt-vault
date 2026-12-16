@@ -106,7 +106,7 @@ public sealed class EmailIngestionService(
         }
         store.TryRecordEmailMessage(messageId, parsed.Subject, "eml", parsed.ReceivedDate);
 
-        logger.LogInformation("Filed {Count} document(s) from email ‘{Subject}’", filed.Count, parsed.Subject);
+        logger.LogInformation("Filed {Count} document(s) from email Message-ID {MessageId}", filed.Count, messageId);
         return new EmailIngestionOutcome(IngestionStatus.Filed,
             $"Email filed {filed.Count} document(s)" +
             (string.IsNullOrWhiteSpace(parsed.Subject) ? "." : $" — {parsed.Subject}"),

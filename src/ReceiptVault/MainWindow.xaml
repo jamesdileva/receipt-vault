@@ -12,6 +12,7 @@
     </Window.Resources>
     <Window.InputBindings>
         <KeyBinding Key="Enter" Command="{Binding SearchCommand}" />
+        <KeyBinding Key="Esc" Command="{Binding ClearSearchCommand}" />
     </Window.InputBindings>
 
     <Grid Margin="12">
@@ -26,6 +27,7 @@
         <DockPanel Grid.Row="0" Margin="0,0,0,10">
             <TextBlock Text="Receipt Vault" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" DockPanel.Dock="Right">
+                <Button Content="{Binding ThemeButtonText}" Command="{Binding ToggleThemeCommand}" Padding="10,4" Margin="0,0,8,0" ToolTip="Toggle dark/light theme (saved)" />
                 <Button Content="Open vault folder" Command="{Binding OpenVaultFolderCommand}" Padding="10,4" Margin="0,0,8,0" />
                 <Button Content="Rescan inbox" Command="{Binding RescanCommand}" Padding="10,4" />
             </StackPanel>
@@ -34,9 +36,9 @@
 
         <!-- Search + watcher status -->
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
-            <TextBox Width="430" Height="28" VerticalContentAlignment="Center"
+            <TextBox x:Name="SearchTextBox" Width="430" Height="28" VerticalContentAlignment="Center"
                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                     ToolTip="Full-text search across vendor, items and every OCR'd line (Enter to search)" />
+                     ToolTip="Full-text search across vendor, items and every OCR'd line (Enter to search, Esc to clear, Ctrl+F to jump here)" />
             <Button Content="Search" Command="{Binding SearchCommand}" Padding="12,4" Margin="8,0,0,0" />
             <Button Content="Clear" Command="{Binding ClearSearchCommand}" Padding="12,4" Margin="8,0,0,0" />
             <Ellipse Width="10" Height="10" Fill="DarkGreen" VerticalAlignment="Center" Margin="18,0,6,0" />
@@ -89,9 +91,15 @@
                             </StackPanel>
                         </StackPanel>
 
-                        <ListBox ItemsSource="{Binding Documents}"
-                                 SelectedItem="{Binding SelectedDocument}"
-                                 DisplayMemberPath="DisplayText" />
+                        <Grid>
+                            <ListBox ItemsSource="{Binding Documents}"
+                                     SelectedItem="{Binding SelectedDocument}"
+                                     DisplayMemberPath="DisplayText" />
+                            <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                                       Foreground="DimGray" Margin="24" TextWrapping="Wrap" IsHitTestVisible="False"
+                                       Visibility="{Binding HasNoDocuments, Converter={StaticResource BoolToVis}}"
+                                       Text="No documents yet — drop a receipt (PDF, PNG, .eml…) into the vault Inbox, or drag it onto this window." />
+                        </Grid>
                     </DockPanel>
 
                     <Border Grid.Column="2" BorderBrush="LightGray" BorderThickness="1" CornerRadius="4" Padding="12">
@@ -153,9 +161,15 @@
                             <Run Text="{Binding ReviewCount, Mode=OneWay}" FontWeight="Bold" />
                             <Run Text="  (amber fields = uncertain — please confirm)" Foreground="DarkOrange" />
                         </TextBlock>
-                        <ListBox ItemsSource="{Binding ReviewDocuments}"
-                                 SelectedItem="{Binding SelectedReviewDocument}"
-                                 DisplayMemberPath="DisplayText" />
+                        <Grid>
+                            <ListBox ItemsSource="{Binding ReviewDocuments}"
+                                     SelectedItem="{Binding SelectedReviewDocument}"
+                                     DisplayMemberPath="DisplayText" />
+                            <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                                       Foreground="DimGray" Margin="24" TextWrapping="Wrap" IsHitTestVisible="False"
+                                       Visibility="{Binding HasNoReviewItems, Converter={StaticResource BoolToVis}}"
+                                       Text="Nothing awaiting review. New receipts appear here after filing — amber fields are the ones that need your eyes." />
+                        </Grid>
                     </DockPanel>
 
                     <Border Grid.Column="2" BorderBrush="Orange" BorderThickness="1" CornerRadius="4" Padding="12">
@@ -261,9 +275,15 @@
                             <Run Text="Active warranties: " />
                             <Run Text="{Binding WarrantyCount, Mode=OneWay}" FontWeight="Bold" />
                         </TextBlock>
-                        <ListBox ItemsSource="{Binding Warranties}"
-                                 SelectedItem="{Binding SelectedWarrantyDocument}"
-                                 DisplayMemberPath="DisplayText" />
+                        <Grid>
+                            <ListBox ItemsSource="{Binding Warranties}"
+                                     SelectedItem="{Binding SelectedWarrantyDocument}"
+                                     DisplayMemberPath="DisplayText" />
+                            <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                                       Foreground="DimGray" Margin="24" TextWrapping="Wrap" IsHitTestVisible="False"
+                                       Visibility="{Binding HasNoWarranties, Converter={StaticResource BoolToVis}}"
+                                       Text="No active warranties yet. Hardware receipts get a warranty expiry after AI enrichment (default +12 months)." />
+                        </Grid>
                     </DockPanel>
 
                     <Border Grid.Column="2" BorderBrush="LightGray" BorderThickness="1" CornerRadius="4" Padding="12">
@@ -299,9 +319,15 @@
                     <DockPanel Grid.Column="0">
                         <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" FontWeight="Bold"
                                    Text="{Binding RecurringSummaryText}" />
-                        <ListBox ItemsSource="{Binding RecurringItems}"
-                                 SelectedItem="{Binding SelectedRecurringItem}"
-                                 DisplayMemberPath="DisplayText" />
+                        <Grid>
+                            <ListBox ItemsSource="{Binding RecurringItems}"
+                                     SelectedItem="{Binding SelectedRecurringItem}"
+                                     DisplayMemberPath="DisplayText" />
+                            <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                                       Foreground="DimGray" Margin="24" TextWrapping="Wrap" IsHitTestVisible="False"
+                                       Visibility="{Binding HasNoRecurringItems, Converter={StaticResource BoolToVis}}"
+                                       Text="No recurring items yet — add one with New item (rent, gym, HVAC filter…), or file a subscription invoice and it appears here automatically." />
+                        </Grid>
                     </DockPanel>
 
                     <Border Grid.Column="2" BorderBrush="LightGray" BorderThickness="1" CornerRadius="4" Padding="12">
@@ -390,9 +416,15 @@
                             <TextBox Text="{Binding MboxPath, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6" />
                             <Button Content="Poll mbox now" Command="{Binding PollMboxCommand}" HorizontalAlignment="Left" Padding="12,4" />
                         </StackPanel>
-                        <ListBox ItemsSource="{Binding EmailSources}"
-                                 SelectedItem="{Binding SelectedEmailSource}"
-                                 DisplayMemberPath="DisplayText" />
+                        <Grid>
+                            <ListBox ItemsSource="{Binding EmailSources}"
+                                     SelectedItem="{Binding SelectedEmailSource}"
+                                     DisplayMemberPath="DisplayText" />
+                            <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                                       Foreground="DimGray" Margin="24" TextWrapping="Wrap" IsHitTestVisible="False"
+                                       Visibility="{Binding HasNoEmailSources, Converter={StaticResource BoolToVis}}"
+                                       Text="No IMAP sources yet — set one up on the right. The Help tab walks through Gmail/Outlook step by step." />
+                        </Grid>
                     </DockPanel>
 
                     <Border Grid.Column="2" BorderBrush="LightGray" BorderThickness="1" CornerRadius="4" Padding="12">
@@ -502,7 +534,7 @@
 
                         <TextBlock FontSize="15" FontWeight="Bold" Margin="0,16,0,0" Text="Tips &amp; troubleshooting" />
                         <TextBlock FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"
-                                   Text="• A file that won't file is quarantined to Inbox\_failed with the reason in the status bar — check the file type (.msg → save as .eml) or a corrupt download. • Still locked by Chrome/another app? Wait a second and press Rescan inbox. • Ollama off? Receipts still file via OCR/regex; AI enrichment queues and drains automatically when Ollama returns (check the Review tab). • Email filed twice? Message-ID dedupe prevents it — a re-drop is reported as a duplicate and deleted from the Inbox. • Forwarded receipts are fine: the app strips the forwarding headers and parses the merchant's original." />
+                                   Text="• A file that won't file is quarantined to Inbox\_failed with the reason in the status bar — check the file type (.msg → save as .eml) or a corrupt download. • Still locked by Chrome/another app? Wait a second and press Rescan inbox. • Ollama off? Receipts still file via OCR/regex; AI enrichment queues and drains automatically when Ollama returns (check the Review tab). • Email filed twice? Message-ID dedupe prevents it — a re-drop is reported as a duplicate and deleted from the Inbox. • Forwarded receipts are fine: the app strips the forwarding headers and parses the merchant's original. • Tax time: Documents tab → Export panel filters by date/category → CSV (spreadsheet) or ZIP (files + manifest). • Keyboard: Ctrl+F jumps to search, Enter searches, Esc clears it. • First launch showed a setup wizard (vault folder, Ollama check, optional IMAP) — everything in it can be changed later in the Email sync tab / by moving the vault folder." />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

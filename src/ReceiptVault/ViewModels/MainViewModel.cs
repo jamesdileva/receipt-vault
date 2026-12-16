@@ -43,6 +43,13 @@ public sealed partial class MainViewModel(
     [ObservableProperty] private DocumentRecord? _selectedWarrantyDocument;
     [ObservableProperty] private bool _isBusy;
 
+    // Empty-state visibility for list tabs (Sprint 8 polish).
+    [ObservableProperty] private bool _hasNoDocuments;
+    [ObservableProperty] private bool _hasNoReviewItems;
+    [ObservableProperty] private bool _hasNoWarranties;
+    [ObservableProperty] private bool _hasNoRecurringItems;
+    [ObservableProperty] private bool _hasNoEmailSources;
+
     // Review Card editable fields (text form so empty/invalid values can be shown, not crash).
     [ObservableProperty] private string _reviewVendor = string.Empty;
     [ObservableProperty] private string _reviewDateText = string.Empty;
@@ -741,12 +748,29 @@ public sealed partial class MainViewModel(
     {
         var settings = appSettings.Load();
         MboxPath = settings.MboxPath ?? ReadLegacyVaultMboxPath() ?? string.Empty;
+        IsDarkTheme = settings.DarkTheme;
+        ReceiptVault.Services.ThemeService.Apply(IsDarkTheme);
     }
 
     private void SaveSettings()
     {
-        try { appSettings.Save(new AppSettings(paths.Root, MboxPath.Trim())); }
+        try { appSettings.Save(new AppSettings(paths.Root, MboxPath.Trim(), IsDarkTheme)); }
         catch (Exception ex) { logger.LogDebug(ex, "Could not save app settings"); }
+    }
+
+    [ObservableProperty] private bool _isDarkTheme;
+    [ObservableProperty] private string _themeButtonText = "Dark mode";
+
+    partial void OnIsDarkThemeChanged(bool value) =>
+        ThemeButtonText = value ? "Light mode" : "Dark mode";
+
+    [RelayCommand]
+    private void ToggleTheme()
+    {
+        IsDarkTheme = !IsDarkTheme;
+        ReceiptVault.Services.ThemeService.Apply(IsDarkTheme);
+        SaveSettings();
+        StatusMessage = IsDarkTheme ? "Dark mode on." : "Light mode on.";
     }
 
     /// <summary>Sprint 5 stored the mbox path in the vault's settings.json — migrate it once.</summary>
@@ -949,6 +973,12 @@ public sealed partial class MainViewModel(
             {
                 SelectedEmailSource = EmailSources.FirstOrDefault();
             }
+
+            HasNoDocuments = Documents.Count == 0;
+            HasNoReviewItems = ReviewDocuments.Count == 0;
+            HasNoWarranties = Warranties.Count == 0;
+            HasNoRecurringItems = RecurringItems.Count == 0;
+            HasNoEmailSources = EmailSources.Count == 0;
 
             if (status is not null) StatusMessage = status;
         }

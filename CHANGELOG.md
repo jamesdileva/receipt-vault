@@ -5,6 +5,16 @@ All notable changes to Receipt Vault. Format follows
 
 ## [Unreleased]
 
+### Added
+- Dark mode toggle in the header (persisted in app settings; requested mid-Sprint-8).
+- Empty states for Documents/Review/Warranties/Recurring/Email-sync lists.
+
+### Changed
+- Sprint 8 polish+audit: warnings-as-errors build, CI actions v4→v5, test packages updated
+  (Microsoft.NET.Test.Sdk 18.13, coverlet 10.1.1, xunit runner 4.0.2), email subjects removed
+  from logs, dead `EmailMessageRecord` removed, keyboard flows (Ctrl+F search, Esc clears),
+  stale "planned" docs wording corrected.
+
 ## [1.0.0] - 2026-12-15
 
 ### Added
