@@ -18,11 +18,13 @@ public sealed class InboxProcessor(
     IDocumentStore store,
     ITextExtractionService extraction,
     ILogger<InboxProcessor> logger,
-    EnrichmentProcessor? enrichment = null) : IDisposable
+    EnrichmentProcessor? enrichment = null,
+    IEmailIngestionService? email = null) : IDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    public bool IsSupported(string path) => extraction.Supports(path);
+    public bool IsSupported(string path) =>
+        extraction.Supports(path) || (email?.SupportsEmail(path) ?? false);
 
     public async Task<IngestionResult> ProcessAsync(string path, CancellationToken cancellationToken = default)
     {
@@ -42,7 +44,7 @@ public sealed class InboxProcessor(
         if (!File.Exists(path))
             return new IngestionResult(IngestionStatus.Failed, path, "File no longer exists.");
 
-        if (!extraction.Supports(path))
+        if (!IsSupported(path))
             return new IngestionResult(IngestionStatus.Failed, path, $"Unsupported file type: {Path.GetExtension(path)}");
 
         // Browsers lock files mid-save: FileSystemWatcher fires before writing finishes.
@@ -51,6 +53,11 @@ public sealed class InboxProcessor(
             logger.LogWarning("File still locked after retries, leaving in inbox: {File}", Path.GetFileName(path));
             return new IngestionResult(IngestionStatus.Failed, path, "File is locked by another process; will retry on next scan.");
         }
+
+        // Sprint 4: emails branch off before hashing/filing — attachments and rendered
+        // HTML PDFs re-enter ProcessCoreAsync through the callback (already inside the gate).
+        if (email is not null && email.SupportsEmail(path))
+            return await ProcessEmailAsync(path, cancellationToken);
 
         string hash;
         try { hash = FileHasher.ComputeFileHash(path); }
@@ -130,6 +137,42 @@ public sealed class InboxProcessor(
         logger.LogInformation("Filed {File} ({Method}, vendor={Vendor}, total={Total})",
             fileName, extracted.Method, record.Vendor, record.TotalAmount);
         return new IngestionResult(IngestionStatus.Filed, path, $"Filed as {record.RelativePath}", record);
+    }
+
+    private async Task<IngestionResult> ProcessEmailAsync(string path, CancellationToken cancellationToken)
+    {
+        var outcome = await email!.IngestAsync(
+            path,
+            (extractedPath, ct) => ProcessCoreAsync(extractedPath, ct),
+            cancellationToken);
+
+        switch (outcome.Status)
+        {
+            case IngestionStatus.Filed:
+                TryDelete(path); // consumed: documents now live in the archive
+                return new IngestionResult(IngestionStatus.Filed, path, outcome.Message,
+                    outcome.FiledDocuments.FirstOrDefault());
+            case IngestionStatus.Duplicate:
+                TryDelete(path); // already in the vault; don't leave copies to re-scan forever
+                return new IngestionResult(IngestionStatus.Duplicate, path, outcome.Message);
+            default:
+                try
+                {
+                    var dest = MoveToFailed(path);
+                    return new IngestionResult(IngestionStatus.Failed, path,
+                        outcome.Message + $" Moved to Inbox\\_failed\\{Path.GetFileName(dest)}");
+                }
+                catch (IOException)
+                {
+                    return new IngestionResult(IngestionStatus.Failed, path, outcome.Message);
+                }
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try { if (File.Exists(path)) File.Delete(path); }
+        catch (IOException) { /* best effort; a leftover copy dedupes by Message-ID next time */ }
     }
 
     /// <summary>Retry until the file can be opened for reading (~5 s total), then give up.</summary>

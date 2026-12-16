@@ -65,19 +65,20 @@ blueprints preserved in `docs/blueprints/`, decisions: .NET 10 WPF single-file e
 - [x] Smoke: second Spotify invoice at $12.99 flags the hike (real Ollama, WORKLOG evidence)
 - [x] Commit `feat(recurring): …` pushed
 
-## Sprint 4 — Email ingestion (.eml zero-config)
+## Sprint 4 — Email ingestion (.eml zero-config) ✅
 
 **Goal:** Dropped `.eml` files become vault documents — attachments filed, HTML bodies archived as PDFs.
 **In scope:**
-- [ ] MimeKit parse in Inbox pipeline: dedupe by `email_message_id` first
-- [ ] Attachments ≥ threshold → standard pipeline (skip inline logos/`cid:` images, pitfall #5)
-- [ ] HTML-only → HtmlAgilityPack clean text (strip style/script/trackers, forwarded-chain cleaner) → LLM path
-- [ ] WebView2 `PrintToPdfAsync` visual archive; external-request block (tracking pixels, pitfall #9)
+- [x] MimeKit parse in Inbox pipeline: dedupe by `email_message_id` first
+- [x] Attachments ≥ threshold → standard pipeline (skip inline logos/`cid:` images, pitfall #5)
+- [x] HTML-only → HtmlAgilityPack clean text (strip style/script/trackers, forwarded-chain cleaner) → LLM path
+- [x] WebView2 `PrintToPdfAsync` visual archive; external-request block (tracking pixels, pitfall #9)
+- [x] In-app **Help & email setup** tab + `10-email-setup.md` guide (Gmail filter/label/IMAP/app-password training, Outlook/others, troubleshooting) — requested mid-sprint
 **Out of scope:** live IMAP sync (Sprint 5).
 **Acceptance:**
-- [ ] Tests: synthetic `.eml` fixtures (PDF-attachment + HTML-only); logo-filter test
-- [ ] Smoke: HTML receipt email archives as clean PDF, no external fetches in WebView2 events
-- [ ] Commit `feat(email): …` pushed
+- [x] Tests: synthetic `.eml` fixtures (PDF-attachment + HTML-only); logo-filter test — 57/57 green
+- [x] Smoke: HTML receipt email archives as clean PDF, no external fetches in WebView2 events (real app smoke; tracker stripped pre-render + blocked at request layer, WORKLOG evidence)
+- [x] Commit `feat(email): …` pushed
 
 ## Sprint 5 — Read-only IMAP sync
 
@@ -117,6 +118,22 @@ blueprints preserved in `docs/blueprints/`, decisions: .NET 10 WPF single-file e
 **Acceptance:**
 - [ ] All `08-testing-qa.md` smoke items pass on the published exe
 - [ ] Commit `chore(release): v1.0.0` pushed; WORKLOG closed out
+
+## Sprint 8 — Polish pass + audit (final, requested 2026-12-15)
+
+**Goal:** Harden and tidy everything before calling V1 done — no new features.
+**In scope:**
+- [ ] UX polish: empty states, error messages, keyboard flows, Help tab accuracy vs. shipped behaviour
+- [ ] Code audit: warnings-as-errors pass, dead code, logging redaction re-check, dependency versions pinned/current (incl. CI actions v4→v5)
+- [ ] Security/privacy audit (`06-security-privacy.md`): secrets scan of repo, `.gitignore` re-verification, DPAPI/IMAP/tracking-pixel paths re-tested
+- [ ] Data audit: migration chain v1→latest tested from a Sprint 1 vault; backup-before-upgrade verified
+- [ ] Docs audit: README/suite/AGENTS vs. actual commands, features, and screenshots/steps; remove stale "planned" wording
+- [ ] Full regression: build + tests + clean-room exe smoke (Inbox, OCR, AI queue, recurring, email, export) with evidence in WORKLOG
+**Out of scope:** new features (file follow-ups as issues/new sprints instead).
+**Acceptance:**
+- [ ] Audit checklist results recorded in WORKLOG (pass/fixed/noted)
+- [ ] `dotnet build` warning-clean, `dotnet test` green, CI green
+- [ ] Commit `chore(polish): …` pushed; working tree clean
 
 ---
 

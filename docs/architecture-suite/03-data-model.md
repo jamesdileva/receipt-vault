@@ -103,6 +103,10 @@ CREATE TABLE enrichment_queue (
 - **v3 (Sprint 3):** `recurring_items` gains `last_amount`, `last_paid_date`, `last_document_id`;
   new `recurring_payments` table (matched-invoice history: item, document, amount, paid_date)
   is the price-change baseline. Migrations now apply sequentially (v1→v2→v3) in one transaction.
+- **v4 (Sprint 4):** new `email_messages` table (`email_message_id` UNIQUE, subject, source_type,
+  received_date) — the authoritative Message-ID dedupe registry. `documents.email_message_id`
+  stays a per-document provenance stamp (first filed document of an email carries it; siblings
+  from the same email share subject/source only, since that column is UNIQUE).
 
 ## Migration policy
 

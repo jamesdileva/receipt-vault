@@ -6,7 +6,7 @@ Drop any receipt PDF, screenshot, invoice, warranty card, or emailed receipt int
 
 Zero cloud accounts. Zero bank-linking. Your files stay as plain PDFs/PNGs in ordinary Windows folders — never trapped in a database blob.
 
-> **Status:** Sprint 3 implemented — Core Vault + Ollama enrichment + Review Card/warranties + recurring bills, subscriptions & chores (auto-match, price-hike flags, Upcoming timeline). Next: Sprint 4 (email `.eml` ingestion). See the [sprint roadmap](docs/architecture-suite/07-sprint-roadmap.md).
+> **Status:** Sprint 4 implemented — plus email `.eml` ingestion (attachments filed, HTML receipts archived as clean PDFs, Message-ID dedupe) and an in-app Help & email setup guide. Next: Sprint 5 (read-only IMAP sync). See the [sprint roadmap](docs/architecture-suite/07-sprint-roadmap.md).
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-success.svg)
 

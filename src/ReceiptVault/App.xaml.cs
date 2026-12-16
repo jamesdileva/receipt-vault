@@ -3,8 +3,10 @@ using System.Windows;
 using Microsoft.Extensions.Logging;
 using ReceiptVault.Ai;
 using ReceiptVault.Core;
+using ReceiptVault.Email;
 using ReceiptVault.Extraction;
 using ReceiptVault.Ingestion;
+using ReceiptVault.Services;
 using ReceiptVault.Store;
 using ReceiptVault.ViewModels;
 using Serilog;
@@ -20,6 +22,7 @@ public partial class App : Application
     private InboxWatcherService? _watcher;
     private InboxProcessor? _processor;
     private EnrichmentProcessor? _enrichment;
+    private WebView2HtmlPdfRenderer? _htmlRenderer;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -53,7 +56,10 @@ public partial class App : Application
             _enrichment = new EnrichmentProcessor(store, ai, factory.CreateLogger<EnrichmentProcessor>(), recurring);
 
             var extraction = new TextExtractionService(factory.CreateLogger<TextExtractionService>());
-            _processor = new InboxProcessor(paths, store, extraction, factory.CreateLogger<InboxProcessor>(), _enrichment);
+            _htmlRenderer = new WebView2HtmlPdfRenderer(factory.CreateLogger<WebView2HtmlPdfRenderer>());
+            var email = new EmailIngestionService(paths: paths, store: store, renderer: _htmlRenderer,
+                logger: factory.CreateLogger<EmailIngestionService>());
+            _processor = new InboxProcessor(paths, store, extraction, factory.CreateLogger<InboxProcessor>(), _enrichment, email);
             _watcher = new InboxWatcherService(paths, _processor, factory.CreateLogger<InboxWatcherService>());
             var viewModel = new MainViewModel(paths, store, _watcher, _enrichment, recurring, factory.CreateLogger<MainViewModel>());
 
@@ -75,6 +81,7 @@ public partial class App : Application
         _watcher?.Dispose();
         _processor?.Dispose();
         _enrichment?.Dispose();
+        _htmlRenderer?.Dispose();
         Log.CloseAndFlush();
         base.OnExit(e);
     }

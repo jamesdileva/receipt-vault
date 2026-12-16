@@ -41,6 +41,9 @@
 | 2026-12-15 | Watcher debounce uses per-file `Timer`s, not `CancellationTokenSource` | Sprint 2 smoke hit `ObjectDisposedException` racing disposed CTS tokens; timers reset cleanly per event |
 | 2026-12-15 | Recurring matching runs inside enrichment (and Review save): vendor match within one cycle early, chores excluded from auto-match, price deltas flagged not auto-trusted | Subscription-ness is only known after AI enrichment; fuzzy vendor matching + due-date window avoids closing cycles on one-off purchases |
 | 2026-12-15 | Schema v3 adds `recurring_payments` history; migrations are an ordered step list applied from current `user_version` | Price-hike baseline needs last-paid amount even after later edits; step list keeps fresh/v1/v2 upgrades uniform |
+| 2026-12-15 | Email dedupe lives in a dedicated `email_messages` table (v4); `documents.email_message_id` is provenance on the first filed doc only | One email can file many documents sharing one Message-ID — a UNIQUE column on documents would reject siblings |
+| 2026-12-15 | WebView2 HTML→PDF renderer lives in the WPF app behind Core's `IHtmlPdfRenderer`; extracted email files stage in `Inbox\_email_tmp\` (unwatched subdir) | WebView2 needs a UI thread/window; staging outside the watcher recursion avoids double-processing |
+| 2026-12-15 | PdfPig extraction reconstructs lines from word bounding boxes (+ total-label lookbehind instead of `\b`) | Chromium-rendered PDFs collapse lines ("…42.50Total: $42.50") in raw Page.Text, breaking line regexes (Sprint 4 smoke) |
 
 ## Dependency policy
 

@@ -3,6 +3,43 @@
 Running log of sprints, decisions, and verification evidence. Newest first.
 Every sprint entry must include: date · goal · scope · test/verify evidence · commit.
 
+## 2026-12-15 — Sprint 4: Email ingestion (.eml) + in-app Gmail help ✅
+
+**Goal:** Dropped `.eml` → filed documents (attachments as-is, HTML body as archived PDF). User also asked how Gmail works + tutorials in the app → help content shipped this sprint; relayed Sprint 8 Polish+Audit added to roadmap.
+**Scope (in):** MimeKit parse + Message-ID dedupe first; attachment threshold pipeline (skip logos/`cid:`);
+HtmlAgilityPack clean text (script/style strip, forwarded-chain cleaner) → LLM path; WebView2
+`PrintToPdfAsync` archive with external-request block; Help & email setup tab + `10-email-setup.md`.
+**Out:** live IMAP sync (Sprint 5 — Gmail filter/label/IMAP/app-password prep is documented in-app now).
+
+**Implemented:** new `src/ReceiptVault.Email` (EmlParser with 26 MB capped reads, EmailAttachmentFilter
+≥20 KB inline rule, HtmlEmailTextExtractor clean/sanitize, EmailIngestionService staging extracts in
+`Inbox\_email_tmp\` and re-entering the pipeline inside the ingestion gate); Core
+`IEmailIngestionService`/`IHtmlPdfRenderer`; store **v4** `email_messages` registry (+ provenance API);
+InboxProcessor branches to email handling and consumes/quarantines the `.eml`; App-side
+`WebView2HtmlPdfRenderer` (off-screen window, UI-thread marshal, `WebResourceRequested` blocks
+http/https, sanitized HTML). Gmail route documented in-app: filter
+`subject:(receipt OR invoice OR "order confirmation" OR "payment received")` → label `Receipts`
+(+Skip Inbox/also-apply-backlog tips, verify via Search first); IMAP `imap.gmail.com:993`
+(personal Gmail on by default, Workspace admin caveats); app password via 2-Step Verification at
+*myaccount.google.com/apppasswords* (Advanced Protection → .eml fallback); Outlook/iCloud/Yahoo/
+Fastmail/Proton Bridge equivalents; troubleshooting table.
+
+**Test + Verify:**
+- `dotnet build -c Release` — **0 warnings**; `dotnet test` — **57/57 passed**: MimeKit parse,
+  filter matrix (PDF qualifies, tiny/cid inline logos + exe + oversize rejected), HTML cleaner
+  (script/style/tracker stripped, forwarded-chain keeps merchant original), attachment `.eml`
+  filed with provenance + Message-ID dedupe on re-drop, HTML-only `.eml` → rendered PDF filed
+  (fake renderer saw sanitized HTML), store v4 record/dedupe/provenance.
+- Real-app smoke (published exe): `attach.eml` → PDF filed `source_type=eml` + Message-ID/subject
+  recorded, Inbox consumed; `html.eml` (tracker pixel) → WebView2 archive PDF filed. First smoke
+  exposed collapsed-line extraction on Chromium PDFs (`…42.50Total: $42.50`, total missed) →
+  fixed PdfPig word-box line reconstruction + total-label lookbehind (+regression test) →
+  re-smoke: vendor `HTMLMART STORE`, total **42.50** from the rendered PDF. Smoke vault deleted.
+
+**Commit:** `feat(email): …` *(hash filled in the follow-up docs commit — see git log)*
+
+---
+
 ## 2026-12-15 — Sprint 3: Recurring bills, subscriptions & chores ✅
 
 **Goal:** Upcoming timeline, auto-matched cycles, price-hike flags, chores on one engine.

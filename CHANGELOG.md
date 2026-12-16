@@ -6,6 +6,15 @@ All notable changes to Receipt Vault. Format follows
 ## [Unreleased]
 
 ### Added
+- **Sprint 4 — Email ingestion (.eml):** new `ReceiptVault.Email` project (MimeKit parser,
+  attachment filter skipping inline logos/`cid:` images, HtmlAgilityPack clean-text +
+  forwarded-chain stripping), Message-ID dedupe via schema-v4 `email_messages`, attachments
+  filed through the standard pipeline, HTML-only receipts archived as clean PDFs via an
+  off-screen WebView2 renderer (external requests blocked — tracking pixels), `.msg` drops
+  quarantined with save-as-.eml guidance. In-app **Help & email setup** tab + docs guide
+  (`10-email-setup.md`): Gmail filter/label/IMAP/app-password training, Outlook/others, tips.
+  PdfPig line reconstruction fixes Chromium-PDF text collapse. Roadmap gains **Sprint 8 —
+  Polish pass + audit** (final sprint, requested by user).
 - **Sprint 3 — Recurring bills, subscriptions & chores:** `recurring_items` CRUD + manual entry,
   schema v3 with `recurring_payments` history, auto-create recurring items from enriched
   subscription/bill invoices, vendor auto-match → cycle Paid with due-date advance (early/late

@@ -15,7 +15,7 @@ namespace ReceiptVault.Store;
 /// </summary>
 public sealed partial class SqliteDocumentStore(VaultPaths paths, ILogger<SqliteDocumentStore> logger) : IDocumentStore
 {
-    public const int LatestVersion = 3;
+    public const int LatestVersion = 4;
 
     private const string SchemaV1 = """
         CREATE TABLE IF NOT EXISTS documents (
@@ -92,6 +92,21 @@ public sealed partial class SqliteDocumentStore(VaultPaths paths, ILogger<Sqlite
         );
         """;
 
+    // v3 -> v4 (Sprint 4): processed-email registry for Message-ID dedupe.
+    // (documents.email_message_id stays the per-document provenance stamp;
+    // this table is the authoritative "have we seen this email" check, since
+    // one email can file several documents sharing a single Message-ID.)
+    private const string SchemaV4 = """
+        CREATE TABLE IF NOT EXISTS email_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email_message_id TEXT UNIQUE NOT NULL,
+            subject TEXT,
+            source_type TEXT NOT NULL DEFAULT 'eml',
+            received_date TEXT,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        """;
+
     public void Initialize()
     {
         paths.EnsureCreated();
@@ -118,7 +133,7 @@ public sealed partial class SqliteDocumentStore(VaultPaths paths, ILogger<Sqlite
         {
             cmd.Transaction = tx;
             // Sequential migrations: v0 creates the base schema, then each step upgrades in place.
-            string[] steps = [SchemaV1, SchemaV2, SchemaV3];
+            string[] steps = [SchemaV1, SchemaV2, SchemaV3, SchemaV4];
             cmd.CommandText = string.Concat(steps.Skip(version));
             cmd.ExecuteNonQuery();
         }
@@ -392,6 +407,57 @@ public sealed partial class SqliteDocumentStore(VaultPaths paths, ILogger<Sqlite
         cmd.Parameters.AddWithValue("$today", FormatDate(today));
         cmd.Parameters.AddWithValue("$limit", limit);
         return ReadAll(cmd);
+    }
+
+    // ── Email messages (Sprint 4) ──────────────────────────────────────────
+
+    public bool TryRecordEmailMessage(string messageId, string? subject, string sourceType, DateOnly? receivedDate)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            INSERT OR IGNORE INTO email_messages (email_message_id, subject, source_type, received_date)
+            VALUES ($messageId, $subject, $sourceType, $receivedDate);
+            """;
+        cmd.Parameters.AddWithValue("$messageId", messageId);
+        cmd.Parameters.AddWithValue("$subject", (object?)subject ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$sourceType", sourceType);
+        cmd.Parameters.AddWithValue("$receivedDate", FormatDate(receivedDate));
+        return cmd.ExecuteNonQuery() == 1;
+    }
+
+    public bool EmailMessageExists(string messageId)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT COUNT(*) FROM email_messages WHERE email_message_id = $messageId;
+            """;
+        cmd.Parameters.AddWithValue("$messageId", messageId);
+        return Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture) > 0;
+    }
+
+    public DocumentRecord? GetByEmailMessageId(string messageId)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT * FROM documents WHERE email_message_id = $messageId LIMIT 1;";
+        cmd.Parameters.AddWithValue("$messageId", messageId);
+        using var reader = cmd.ExecuteReader();
+        return reader.Read() ? ReadDocument(reader) : null;
+    }
+
+    public void UpdateEmailProvenance(long documentId, string sourceType, string? messageId, string? subject)
+    {
+        ExecuteNonQuery("""
+            UPDATE documents
+            SET source_type = $sourceType, email_message_id = $messageId, email_subject = $subject
+            WHERE id = $id;
+            """,
+            ("$id", (object)documentId),
+            ("$sourceType", (object)sourceType),
+            ("$messageId", (object?)messageId ?? DBNull.Value),
+            ("$subject", (object?)subject ?? DBNull.Value));
     }
 
     // ── Recurring items (Sprint 3) ─────────────────────────────────────────

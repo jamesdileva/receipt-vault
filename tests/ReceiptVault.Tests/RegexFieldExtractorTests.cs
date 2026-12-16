@@ -60,6 +60,15 @@ public sealed class RegexFieldExtractorTests
     }
 
     [Fact]
+    public void Extract_ConcatenatedRenderedText_StillFindsTotal()
+    {
+        // WebView2/Chromium PDFs can collapse lines: "...42.50Total: $42.50" (no word boundary).
+        var fields = RegexFieldExtractor.Extract("HTMLMART STOREPremium Widget 42.50Total: $42.50");
+
+        Assert.Equal(42.50m, fields.TotalAmount);
+    }
+
+    [Fact]
     public void Extract_EmptyText_DoesNotThrow()
     {
         var fields = RegexFieldExtractor.Extract(string.Empty);

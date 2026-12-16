@@ -104,8 +104,11 @@ public static partial class RegexFieldExtractor
     {
         foreach (var label in TotalLabels)
         {
+            // (?<![A-Za-z]) rather than \b at the start: OCR/rendered text often concatenates
+            // lines ("...42.50Total: $42.50") where \b before "Total" fails after a digit,
+            // while still rejecting "Subtotal" (preceded by a letter).
             var regex = new Regex(
-                $@"(?i)\b{label}\b[^0-9$€£]{{0,20}}(USD|EUR|GBP|\$|€|£)?\s*{AmountPattern}");
+                $@"(?i)(?<![A-Za-z]){label}\b[^0-9$€£]{{0,20}}(USD|EUR|GBP|\$|€|£)?\s*{AmountPattern}");
             foreach (var line in lines)
             {
                 // Never mistake a subtotal/tax/change line for the grand total.

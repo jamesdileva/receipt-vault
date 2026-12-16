@@ -7,7 +7,7 @@ namespace ReceiptVault.Tests;
 public sealed class SqliteDocumentStoreTests
 {
     [Fact]
-    public void Initialize_CreatesSchemaV3_AndIsIdempotent()
+    public void Initialize_CreatesSchemaV4_AndIsIdempotent()
     {
         using var vault = new TestVault();
         Assert.True(File.Exists(vault.Paths.DatabasePath));
@@ -17,7 +17,7 @@ public sealed class SqliteDocumentStoreTests
         conn.Open();
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "PRAGMA user_version;";
-        Assert.Equal(3, Convert.ToInt32(cmd.ExecuteScalar()));
+        Assert.Equal(4, Convert.ToInt32(cmd.ExecuteScalar()));
 
         vault.Store.Initialize(); // reopening an up-to-date DB is a no-op
         Assert.Equal(0, vault.Store.Count());
@@ -76,7 +76,7 @@ public sealed class SqliteDocumentStoreTests
     }
 
     [Fact]
-    public void Initialize_V1Database_UpgradesToV2WithBackup()
+    public void Initialize_V1Database_UpgradesToLatestWithBackup()
     {
         var root = Path.Combine(Path.GetTempPath(), "ReceiptVaultTests-" + Guid.NewGuid().ToString("N"));
         var paths = new ReceiptVault.Core.VaultPaths(root);
@@ -108,7 +108,7 @@ public sealed class SqliteDocumentStoreTests
             using (var cmd = conn2.CreateCommand())
             {
                 cmd.CommandText = "PRAGMA user_version;";
-                Assert.Equal(3, Convert.ToInt32(cmd.ExecuteScalar()));
+                Assert.Equal(4, Convert.ToInt32(cmd.ExecuteScalar()));
             }
             using (var cmd = conn2.CreateCommand())
             {
@@ -172,7 +172,7 @@ public sealed class SqliteDocumentStoreTests
     }
 
     [Fact]
-    public void Initialize_V2Database_UpgradesToV3WithPaymentsTable()
+    public void Initialize_V2Database_UpgradesToLatestWithPaymentsTable()
     {
         var root = Path.Combine(Path.GetTempPath(), "ReceiptVaultTests-" + Guid.NewGuid().ToString("N"));
         var paths = new ReceiptVault.Core.VaultPaths(root);
@@ -201,7 +201,7 @@ public sealed class SqliteDocumentStoreTests
             using (var cmd = conn2.CreateCommand())
             {
                 cmd.CommandText = "PRAGMA user_version;";
-                Assert.Equal(3, Convert.ToInt32(cmd.ExecuteScalar()));
+                Assert.Equal(4, Convert.ToInt32(cmd.ExecuteScalar()));
             }
             using (var cmd = conn2.CreateCommand())
             {
@@ -256,5 +256,24 @@ public sealed class SqliteDocumentStoreTests
         vault.Store.DeleteRecurring(id);
         Assert.Null(vault.Store.GetRecurringById(id));
         Assert.Empty(vault.Store.GetPayments(id));
+    }
+
+    [Fact]
+    public void EmailMessages_RecordDedupesAndProvenanceStampsDocument()
+    {
+        using var vault = new TestVault();
+        var doc = vault.SampleDocument();
+        var id = vault.Store.Insert(doc);
+
+        Assert.False(vault.Store.EmailMessageExists("msg1@acme.example"));
+        Assert.True(vault.Store.TryRecordEmailMessage("msg1@acme.example", "Receipt", "eml", new DateOnly(2026, 12, 15)));
+        Assert.True(vault.Store.EmailMessageExists("msg1@acme.example"));
+        Assert.False(vault.Store.TryRecordEmailMessage("msg1@acme.example", "Receipt", "eml", new DateOnly(2026, 12, 15)));
+
+        vault.Store.UpdateEmailProvenance(id, "eml", "msg1@acme.example", "Receipt");
+        var stamped = vault.Store.GetByEmailMessageId("msg1@acme.example")!;
+        Assert.Equal(id, stamped.Id);
+        Assert.Equal("eml", stamped.SourceType);
+        Assert.Equal("Receipt", stamped.EmailSubject);
     }
 }

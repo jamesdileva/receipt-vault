@@ -342,6 +342,48 @@
                     </Border>
                 </Grid>
             </TabItem>
+
+            <!-- Help & email setup (in-app training) -->
+            <TabItem Header="Help &amp; email setup">
+                <ScrollViewer Margin="4" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="14" MaxWidth="900" HorizontalAlignment="Left">
+
+                        <TextBlock FontSize="18" FontWeight="Bold" Text="Getting receipts into Receipt Vault" />
+                        <TextBlock FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Text="Three ways in: (1) drop files — PDF, PNG/JPG, TXT or .eml — into the vault Inbox (Documents\ReceiptVault\Inbox) or drag them onto the app; (2) save an email as .eml and drop that in (works today, no password needed); (3) automatic IMAP sync from a single Receipts folder/label (setup below, arriving with IMAP sync). Everything is processed locally: attachments are filed as-is, HTML-only receipts are archived as a clean PDF, duplicates are detected by file hash and email Message-ID." />
+
+                        <TextBlock FontSize="15" FontWeight="Bold" Margin="0,16,0,0" Text="Gmail today: save a message as .eml (no password stored)" />
+                        <TextBlock FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="1) Open the receipt email in Gmail.  2) Click the ⋮ (three-dot) menu at the top-right of the message → Download message. Gmail downloads a .eml file.  3) Drag that .eml into Documents\ReceiptVault\Inbox (or copy it there and press Rescan inbox). PDF attachments are filed directly; receipts that only exist in the email body are rendered to a clean PDF archive — tracking pixels are blocked, so opening them here leaks nothing to the merchant. Dropping the same email twice is safe: Message-ID dedupe skips it." />
+
+                        <TextBlock FontSize="15" FontWeight="Bold" Margin="0,16,0,0" Text="Gmail automatic: filter receipts into a Receipts label" />
+                        <TextBlock FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="Do this once in a browser (mail.google.com) and automatic sync can read just that label later — never your whole mailbox." />
+                        <TextBlock FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="1) Click the tune icon (Show search options) at the right of the Gmail search box. 2) In Has the words, paste:" />
+                        <TextBlock FontFamily="Consolas" FontSize="13" TextWrapping="Wrap" Margin="12,4,0,4"
+                                   Text='subject:(receipt OR invoice OR "order confirmation" OR "payment received")' />
+                        <TextBlock FontSize="13" TextWrapping="Wrap"
+                                   Text="3) Click Search and eyeball the results — tighten the words if junk matches. 4) Click Create filter. 5) Tick Apply the label and choose Receipts (create the label there if asked). Optionally tick Skip Inbox (archive it) and Also apply filter to matching conversations to label the backlog once. 6) Click Create filter. Filters act on new mail; edit or delete them later in Settings → See all settings → Filters and Blocked Addresses." />
+                        <TextBlock FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Text="Tips: add  -subject:shipped  to skip 'your order shipped' emails and wait for the final invoice. Brands vary — add from:amazon.com, from:steam.tv etc. to Has the words if subjects differ. In Gmail IMAP the Receipts label appears as a folder named Receipts (nested labels look like Receipts/2026)." />
+
+                        <TextBlock FontSize="15" FontWeight="Bold" Margin="0,16,0,0" Text="Gmail automatic: IMAP + app password (for the sync connection)" />
+                        <TextBlock FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="IMAP: on personal Gmail accounts IMAP is on by default; you can check under Settings (gear) → See all settings → Forwarding and POP/IMAP. Work/School (Workspace) accounts may need the admin to enable IMAP and allow non-OAuth clients. Server: imap.gmail.com, port 993, SSL/TLS, username = your full Gmail address." />
+                        <TextBlock FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Text="App password: Google accounts require 2-Step Verification before app passwords exist (Google Account → Security → 2-Step Verification). Then visit myaccount.google.com/apppasswords, sign in again, name it Receipt Vault, and copy the 16-character password — treat it like a password; revoke it there any time. Accounts enrolled in Google Advanced Protection cannot use app passwords: use the .eml method instead. In the app's IMAP setup (next release) you will paste this app password once; it is stored only in Windows Credential Manager (DPAPI) — never in the vault database or a config file — and sync uses read-only EXAMINE so mail is never marked read or deleted." />
+
+                        <TextBlock FontSize="15" FontWeight="Bold" Margin="0,16,0,0" Text="Outlook &amp; other providers" />
+                        <TextBlock FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="Outlook today: open the message → … → Save as (.eml on the web; File → Save As in desktop Outlook), then drop the .eml into the Inbox. Outlook .msg files are not parsed — save as .eml instead. Rules: Home → Rules → Create Rule, subject contains receipt/invoice → move to a folder named Receipts. IMAP (next release): server outlook.office365.com port 993; Microsoft accounts need 2-step verification + an app password from account security; some work accounts are OAuth-only (admin policy) — .eml always works. Yahoo/iCloud/Fastmail: use the provider's IMAP host/port and an app-specific password if offered (iCloud: appleid.apple.com → Sign-In and Security → App-Specific Passwords). Proton Mail: use the local Proton Mail Bridge IMAP. In every case the .eml drag-and-drop above needs no account setup at all." />
+
+                        <TextBlock FontSize="15" FontWeight="Bold" Margin="0,16,0,0" Text="Tips &amp; troubleshooting" />
+                        <TextBlock FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="• A file that won't file is quarantined to Inbox\_failed with the reason in the status bar — check the file type (.msg → save as .eml) or a corrupt download. • Still locked by Chrome/another app? Wait a second and press Rescan inbox. • Ollama off? Receipts still file via OCR/regex; AI enrichment queues and drains automatically when Ollama returns (check the Review tab). • Email filed twice? Message-ID dedupe prevents it — a re-drop is reported as a duplicate and deleted from the Inbox. • Forwarded receipts are fine: the app strips the forwarding headers and parses the merchant's original." />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
         </TabControl>
 
         <!-- Status bar -->

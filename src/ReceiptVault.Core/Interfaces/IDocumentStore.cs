@@ -65,4 +65,17 @@ public interface IDocumentStore
     IReadOnlyList<RecurringPayment> GetPayments(long recurringItemId);
 
     long InsertRecurringPayment(long recurringItemId, long? documentId, decimal? amount, DateOnly paidDate);
+
+    // ── Sprint 4: email provenance + Message-ID dedupe ─────────────────────
+
+    /// <summary>Record a processed email. Returns false if this Message-ID was already recorded.</summary>
+    bool TryRecordEmailMessage(string messageId, string? subject, string sourceType, DateOnly? receivedDate);
+
+    /// <summary>Has this Message-ID already been ingested? (dedupe check before heavy processing)</summary>
+    bool EmailMessageExists(string messageId);
+
+    DocumentRecord? GetByEmailMessageId(string messageId);
+
+    /// <summary>Stamp a filed document with its email provenance (source type, Message-ID, subject).</summary>
+    void UpdateEmailProvenance(long documentId, string sourceType, string? messageId, string? subject);
 }
