@@ -30,7 +30,7 @@ fixed via explicit shutdown mode until the main window shows. Assembly/product v
   (2 docs), clean exit 0. Settings/temp artifacts restored and removed afterwards.
 - Release: `v1.0.0` tag + GitHub release asset `ReceiptVault-1.0.0-win-x64.zip` (exe + native DLLs, no PDBs).
 
-**Commit:** `chore(release): v1.0.0` *(hash filled in the follow-up docs commit — see git log)*
+**Commit:** `5007017` `chore(release): v1.0.0 first-run wizard, app settings and single-file release` — pushed to `main`, tagged `v1.0.0` via the GitHub release (this hash-fill is the follow-up docs commit). Sprint 8 (polish + audit) remains as the final planned sprint.
 
 ---
 
