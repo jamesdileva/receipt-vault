@@ -33,7 +33,7 @@ interfaces only, app composes implementations; PdfPig pinned `1.7.0-custom-5` (1
   `Documents\ReceiptVault\vault.db` + `Inbox` created, clean exit code 0; smoke vault deleted afterwards.
   GUI interaction beyond startup is covered by the same pipeline tests the UI drives.
 
-**Commit:** `feat(core): …` *(hash filled in the follow-up docs commit — see git log)*
+**Commit:** `7f07932` `feat(core): watched inbox, PDF/OCR extraction, SQLite FTS5 vault and WPF shell (Sprint 1)` — pushed to `main` (this hash-fill is the follow-up docs commit).
 
 ---
 
