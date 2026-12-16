@@ -23,6 +23,7 @@ public partial class App : Application
     private InboxProcessor? _processor;
     private EnrichmentProcessor? _enrichment;
     private WebView2HtmlPdfRenderer? _htmlRenderer;
+    private ImapSyncService? _imapSync;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -60,8 +61,15 @@ public partial class App : Application
             var email = new EmailIngestionService(paths: paths, store: store, renderer: _htmlRenderer,
                 logger: factory.CreateLogger<EmailIngestionService>());
             _processor = new InboxProcessor(paths, store, extraction, factory.CreateLogger<InboxProcessor>(), _enrichment, email);
+            var credentials = new WindowsCredentialStore();
+            var mailClient = new MailKitImapClient(factory.CreateLogger<MailKitImapClient>());
+            _imapSync = new ImapSyncService(store, credentials, mailClient, paths,
+                (path, ct) => _processor.ProcessAsync(path, ct), factory.CreateLogger<ImapSyncService>());
+            var mboxPoller = new MboxPollService(paths,
+                (path, ct) => _processor.ProcessAsync(path, ct), factory.CreateLogger<MboxPollService>());
             _watcher = new InboxWatcherService(paths, _processor, factory.CreateLogger<InboxWatcherService>());
-            var viewModel = new MainViewModel(paths, store, _watcher, _enrichment, recurring, factory.CreateLogger<MainViewModel>());
+            var viewModel = new MainViewModel(paths, store, _watcher, _enrichment, recurring,
+                _imapSync, credentials, mboxPoller, factory.CreateLogger<MainViewModel>());
 
             var window = new MainWindow(viewModel);
             MainWindow = window;
@@ -82,6 +90,7 @@ public partial class App : Application
         _processor?.Dispose();
         _enrichment?.Dispose();
         _htmlRenderer?.Dispose();
+        _imapSync?.Dispose();
         Log.CloseAndFlush();
         base.OnExit(e);
     }

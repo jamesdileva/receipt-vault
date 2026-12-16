@@ -44,6 +44,8 @@
 | 2026-12-15 | Email dedupe lives in a dedicated `email_messages` table (v4); `documents.email_message_id` is provenance on the first filed doc only | One email can file many documents sharing one Message-ID — a UNIQUE column on documents would reject siblings |
 | 2026-12-15 | WebView2 HTML→PDF renderer lives in the WPF app behind Core's `IHtmlPdfRenderer`; extracted email files stage in `Inbox\_email_tmp\` (unwatched subdir) | WebView2 needs a UI thread/window; staging outside the watcher recursion avoids double-processing |
 | 2026-12-15 | PdfPig extraction reconstructs lines from word bounding boxes (+ total-label lookbehind instead of `\b`) | Chromium-rendered PDFs collapse lines ("…42.50Total: $42.50") in raw Page.Text, breaking line regexes (Sprint 4 smoke) |
+| 2026-12-15 | IMAP via MailKit with `FolderAccess.ReadOnly` (EXAMINE) + `BODY.PEEK` fetches; passwords in Windows Credential Manager via zero-dependency `CredWrite`/`CredRead` P/Invoke | EXAMINE + PEEK double-guarantee the mailbox is never marked read; no new dependency for secret storage |
+| 2026-12-15 | UID high-water advances after every message (filed, duplicate, subject-skipped, or failed) | One poison/shipping message must not stall sync forever; Message-ID dedupe makes any re-read harmless |
 
 ## Dependency policy
 

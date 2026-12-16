@@ -10,6 +10,7 @@ using ReceiptVault.Core;
 using ReceiptVault.Core.Interfaces;
 using ReceiptVault.Core.Models;
 using ReceiptVault.Core.Services;
+using ReceiptVault.Email;
 using ReceiptVault.Ingestion;
 
 namespace ReceiptVault.ViewModels;
@@ -25,6 +26,9 @@ public sealed partial class MainViewModel(
     InboxWatcherService watcher,
     EnrichmentProcessor enrichment,
     RecurringProcessor recurring,
+    ImapSyncService imapSync,
+    ICredentialStore credentials,
+    MboxPollService mboxPoller,
     ILogger<MainViewModel> logger) : ObservableObject
 {
     [ObservableProperty] private string _searchText = string.Empty;
@@ -65,10 +69,22 @@ public sealed partial class MainViewModel(
     [ObservableProperty] private string _recNotes = string.Empty;
     [ObservableProperty] private string _recDueInfoText = string.Empty;
 
+    // IMAP wizard (Sprint 5). Password is write-only from the PasswordBox: blank on save = keep stored credential.
+    [ObservableProperty] private EmailSourceRecord? _selectedEmailSource;
+    [ObservableProperty] private long _editingSourceId;
+    [ObservableProperty] private string _imapHost = "imap.gmail.com";
+    [ObservableProperty] private string _imapPortText = "993";
+    [ObservableProperty] private string _imapUsername = string.Empty;
+    [ObservableProperty] private string _imapPassword = string.Empty;
+    [ObservableProperty] private string _imapFolder = "Receipts";
+    [ObservableProperty] private string _mboxPath = string.Empty;
+
     public ObservableCollection<DocumentRecord> Documents { get; } = [];
     public ObservableCollection<DocumentRecord> ReviewDocuments { get; } = [];
     public ObservableCollection<DocumentRecord> Warranties { get; } = [];
     public ObservableCollection<RecurringItem> RecurringItems { get; } = [];
+    public ObservableCollection<EmailSourceRecord> EmailSources { get; } = [];
+    public ObservableCollection<string> ImapFolders { get; } = [];
     public string[] RecKindOptions => [RecurringItem.KindSubscription, RecurringItem.KindBill, RecurringItem.KindChore];
 
     public string[] CategoryOptions => EnrichmentMerger.Categories;
@@ -79,6 +95,8 @@ public sealed partial class MainViewModel(
     public string InboxPathDisplay => paths.InboxDir;
 
     private DispatcherTimer? _enrichmentTimer;
+    private int _imapTickCounter = 4; // first 60 s tick already syncs IMAP/mbox
+    private bool _keepEmailSelectionCleared;
 
     public async Task InitializeAsync()
     {
@@ -87,6 +105,7 @@ public sealed partial class MainViewModel(
 
         try
         {
+            LoadSettings();
             await Task.Run(store.Initialize);
             await ReloadAsync();
             watcher.Start();
@@ -115,10 +134,25 @@ public sealed partial class MainViewModel(
                 var enriched = await enrichment.ProcessPendingAsync();
                 if (enriched > 0)
                     await ReloadAsync($"AI enrichment updated {enriched} document(s) — check the Review tab.");
+
+                // Every ~5 minutes: IMAP + Thunderbird mbox polling (Sprint 5).
+                if (++_imapTickCounter >= 5)
+                {
+                    _imapTickCounter = 0;
+                    var outcome = await imapSync.SyncAllAsync();
+                    var mboxCount = string.IsNullOrWhiteSpace(MboxPath)
+                        ? 0
+                        : await mboxPoller.PollAsync(MboxPath.Trim());
+                    var touched = outcome.Filed + outcome.Duplicates + outcome.Failed + mboxCount;
+                    if (touched > 0)
+                        await ReloadAsync(
+                            $"Email sync: filed {outcome.Filed}, duplicates {outcome.Duplicates}, " +
+                            $"skipped (subject) {outcome.SkippedSubject}, failed {outcome.Failed}; mbox {mboxCount}.");
+                }
             }
             catch (Exception ex)
             {
-                logger.LogDebug(ex, "Timer enrichment drain failed");
+                logger.LogDebug(ex, "Timer enrichment/email sync failed");
             }
         };
         _enrichmentTimer.Start();
@@ -466,6 +500,267 @@ public sealed partial class MainViewModel(
         OpenDocumentFile(doc);
     }
 
+    // ── IMAP wizard + Thunderbird mbox (Sprint 5) ──────────────────────────
+
+    partial void OnSelectedEmailSourceChanged(EmailSourceRecord? value) => LoadEmailSourceEditor(value);
+
+    private void LoadEmailSourceEditor(EmailSourceRecord? source)
+    {
+        if (source is null)
+        {
+            EditingSourceId = 0;
+            ImapHost = "imap.gmail.com";
+            ImapPortText = "993";
+            ImapUsername = string.Empty;
+            ImapPassword = string.Empty;
+            ImapFolder = "Receipts";
+            return;
+        }
+
+        EditingSourceId = source.Id;
+        ImapHost = source.ImapHost;
+        ImapPortText = source.ImapPort.ToString(CultureInfo.InvariantCulture);
+        ImapUsername = source.Username;
+        ImapPassword = string.Empty; // blank = keep the stored credential
+        ImapFolder = source.FolderName;
+    }
+
+    private bool TryReadImapForm(out string host, out int port)
+    {
+        host = ImapHost.Trim();
+        if (host.Length == 0) { StatusMessage = "Server host is blank (e.g. imap.gmail.com)."; port = 0; return false; }
+        if (!int.TryParse(ImapPortText.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out port) ||
+            port is < 1 or > 65535)
+        {
+            StatusMessage = "Port must be a number like 993."; return false;
+        }
+        if (string.IsNullOrWhiteSpace(ImapUsername)) { StatusMessage = "Username (full email address) is blank."; return false; }
+        return true;
+    }
+
+    private string ResolvePassword(string host, int port)
+    {
+        if (!string.IsNullOrEmpty(ImapPassword)) return ImapPassword;
+        var target = CredentialTargets.ForImap(host, port, ImapUsername.Trim());
+        return credentials.Load(target)?.Password ?? string.Empty;
+    }
+
+    [RelayCommand]
+    private void NewImapSource()
+    {
+        SelectedEmailSource = null;
+        EditingSourceId = 0;
+        LoadEmailSourceEditor(null);
+        ImapFolders.Clear();
+        StatusMessage = "New IMAP source — fill in the form, Test connection, then Save.";
+    }
+
+    [RelayCommand]
+    private async Task TestImapFoldersAsync()
+    {
+        if (!TryReadImapForm(out var host, out var port)) return;
+        var password = ResolvePassword(host, port);
+        if (password.Length == 0)
+        {
+            StatusMessage = "Enter the app password first (see the Help tab: 2-Step Verification → app password).";
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            StatusMessage = "Connecting to IMAP server…";
+            var settings = new ImapConnectionSettings(host, port, ImapUsername.Trim(), password, UseSsl: port == 993);
+            var folders = await imapSync.ListFoldersAsync(settings);
+            ImapFolders.Clear();
+            foreach (var folder in folders) ImapFolders.Add(folder);
+            if (ImapFolders.Contains("Receipts")) ImapFolder = "Receipts";
+            StatusMessage = folders.Count == 0
+                ? "Connected, but the server listed no folders."
+                : $"Connected — {folders.Count} folder(s) listed. Pick Receipts, then Save.";
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "IMAP test connection failed");
+            StatusMessage = $"IMAP test failed: {ex.Message} (check server, username and app password — see Help tab).";
+        }
+        finally { IsBusy = false; }
+    }
+
+    [RelayCommand]
+    public async Task SaveImapSourceAsync()
+    {
+        if (!TryReadImapForm(out var host, out var port)) return;
+        if (string.IsNullOrWhiteSpace(ImapFolder)) { StatusMessage = "Folder is blank — Test connection and pick one (usually Receipts)."; return; }
+
+        var username = ImapUsername.Trim();
+        var target = CredentialTargets.ForImap(host, port, username);
+        var hasNewPassword = !string.IsNullOrEmpty(ImapPassword);
+        var hasStored = credentials.Load(target) is not null;
+        if (!hasNewPassword && !hasStored)
+        {
+            StatusMessage = "Enter the app password (blank only works when one is already saved for this account).";
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var existing = EditingSourceId != 0
+                ? await Task.Run(() => store.GetEmailSourceById(EditingSourceId))
+                : null;
+            var accountChanged = existing is not null &&
+                (!existing.ImapHost.Equals(host, StringComparison.OrdinalIgnoreCase) ||
+                 existing.ImapPort != port ||
+                 !existing.Username.Equals(username, StringComparison.OrdinalIgnoreCase));
+
+            var source = existing ?? new EmailSourceRecord();
+            source.AccountLabel = username;
+            source.ImapHost = host;
+            source.ImapPort = port;
+            source.Username = username;
+            source.FolderName = ImapFolder.Trim();
+            if (accountChanged) source.LastSyncedUid = 0; // new account/folder semantics: resync from scratch (dedupe protects)
+
+            long savedId;
+            if (existing is null)
+                savedId = await Task.Run(() => store.InsertEmailSource(source));
+            else
+            {
+                await Task.Run(() => store.UpdateEmailSource(source));
+                savedId = source.Id;
+            }
+
+            if (hasNewPassword)
+                credentials.Save(target, username, ImapPassword);
+            ImapPassword = string.Empty;
+
+            EditingSourceId = savedId;
+            StatusMessage = $"Saved IMAP source {username}@{host} ({source.FolderName}). Password stored in Windows Credential Manager.";
+            await ReloadAsync();
+            SelectedEmailSource = EmailSources.FirstOrDefault(s => s.Id == savedId);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Saving IMAP source failed");
+            StatusMessage = $"Couldn't save IMAP source: {ex.Message}";
+        }
+        finally { IsBusy = false; }
+    }
+
+    [RelayCommand]
+    private async Task SyncSelectedImapAsync()
+    {
+        if (EditingSourceId == 0 || SelectedEmailSource is null)
+        {
+            StatusMessage = "Select (or save) an IMAP source first."; return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            StatusMessage = "Syncing IMAP folder (read-only)…";
+            var outcome = await imapSync.SyncSourceAsync(EditingSourceId);
+            StatusMessage =
+                $"IMAP sync done — filed {outcome.Filed}, duplicates {outcome.Duplicates}, " +
+                $"skipped by subject {outcome.SkippedSubject}, failed {outcome.Failed}. Last UID {outcome.LastUid}.";
+            await ReloadAsync();
+            SelectedEmailSource = EmailSources.FirstOrDefault(s => s.Id == EditingSourceId);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "IMAP sync failed");
+            StatusMessage = $"IMAP sync failed: {ex.Message}";
+        }
+        finally { IsBusy = false; }
+    }
+
+    [RelayCommand]
+    private async Task DeleteImapSourceAsync()
+    {
+        if (EditingSourceId == 0 || SelectedEmailSource is null)
+        {
+            StatusMessage = "Select an IMAP source first."; return;
+        }
+
+        var source = SelectedEmailSource;
+        var answer = System.Windows.MessageBox.Show(
+            $"Delete IMAP source '{source.AccountLabel}'@{source.ImapHost} and its saved app password?",
+            "Receipt Vault", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question);
+        if (answer != System.Windows.MessageBoxResult.Yes) return;
+
+        IsBusy = true;
+        try
+        {
+            var id = source.Id;
+            await Task.Run(() => store.DeleteEmailSource(id));
+            credentials.Delete(CredentialTargets.ForImap(source.ImapHost, source.ImapPort, source.Username));
+            StatusMessage = $"Deleted IMAP source {source.Username}@{source.ImapHost}.";
+            _keepEmailSelectionCleared = true;
+            await ReloadAsync();
+            SelectedEmailSource = null;
+            EditingSourceId = 0;
+            LoadEmailSourceEditor(null);
+        }
+        finally { IsBusy = false; }
+    }
+
+    [RelayCommand]
+    private async Task PollMboxAsync()
+    {
+        if (string.IsNullOrWhiteSpace(MboxPath))
+        {
+            StatusMessage = "Enter the Thunderbird mbox file path first (see Help tab)."; return;
+        }
+
+        SaveSettings();
+        IsBusy = true;
+        try
+        {
+            var n = await mboxPoller.PollAsync(MboxPath.Trim());
+            StatusMessage = n > 0 ? $"Thunderbird mbox: processed {n} message(s)." : "Thunderbird mbox: no new messages.";
+            if (n > 0) await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Mbox poll failed");
+            StatusMessage = $"Mbox poll failed: {ex.Message}";
+        }
+        finally { IsBusy = false; }
+    }
+
+    // Vault-local settings (paths only — never secrets): settings.json beside vault.db.
+    private string SettingsFilePath => Path.Combine(paths.Root, "settings.json");
+
+    private void LoadSettings()
+    {
+        try
+        {
+            if (!File.Exists(SettingsFilePath)) return;
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(SettingsFilePath));
+            if (doc.RootElement.TryGetProperty("mboxPath", out var value))
+                MboxPath = value.GetString() ?? string.Empty;
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Could not load settings.json");
+        }
+    }
+
+    private void SaveSettings()
+    {
+        try
+        {
+            paths.EnsureCreated();
+            var json = System.Text.Json.JsonSerializer.Serialize(new { mboxPath = MboxPath.Trim() });
+            File.WriteAllText(SettingsFilePath, json);
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Could not save settings.json");
+        }
+    }
+
     // ── Loading ────────────────────────────────────────────────────────────
 
     private async Task ReloadAsync(string? status = null)
@@ -477,6 +772,7 @@ public sealed partial class MainViewModel(
             var reviewId = SelectedReviewDocument?.Id;
             var warrantyId = SelectedWarrantyDocument?.Id;
             var recId = SelectedRecurringItem?.Id;
+            var sourceId = SelectedEmailSource?.Id;
             var reviewSelectionObject = SelectedReviewDocument;
 
             var docs = await Task.Run(() => string.IsNullOrWhiteSpace(SearchText)
@@ -485,6 +781,7 @@ public sealed partial class MainViewModel(
             var review = await Task.Run(() => store.GetReviewQueue());
             var warranties = await Task.Run(() => store.GetActiveWarranties(DateOnly.FromDateTime(DateTime.Today)));
             var recurringItems = await Task.Run(() => store.GetAllRecurring());
+            var emailSources = await Task.Run(() => store.GetEmailSources());
             var total = await Task.Run(store.Count);
 
             Documents.Clear();
@@ -509,6 +806,10 @@ public sealed partial class MainViewModel(
                 i.NextDueDate >= today && i.NextDueDate <= today.AddDays(7));
             RecurringSummaryText =
                 $"{recurringItems.Count} recurring item(s) • {overdue} overdue • {dueSoon} due within 7 days";
+
+            var sourcesWasEmpty = EmailSources.Count == 0;
+            EmailSources.Clear();
+            foreach (var source in emailSources) EmailSources.Add(source);
 
             if (selectedId is { } sid)
                 SelectedDocument = Documents.FirstOrDefault(d => d.Id == sid);
@@ -543,6 +844,26 @@ public sealed partial class MainViewModel(
             else if (recId is not null && RecurringItems.All(r => r.Id != recId))
             {
                 SelectedRecurringItem = RecurringItems.FirstOrDefault();
+            }
+
+            // IMAP source selection: keep object while it exists (don't clobber the editor/password);
+            // auto-select only on first load; honour an explicit clear after Delete.
+            if (_keepEmailSelectionCleared)
+            {
+                _keepEmailSelectionCleared = false;
+                if (SelectedEmailSource is not null) SelectedEmailSource = null;
+            }
+            else if (sourceId is { } sid2 && EmailSources.Any(s => s.Id == sid2))
+            {
+                // keep current reference
+            }
+            else if (sourcesWasEmpty && SelectedEmailSource is null && EmailSources.Count > 0)
+            {
+                SelectedEmailSource = EmailSources[0];
+            }
+            else if (sourceId is not null && EmailSources.All(s => s.Id != sourceId))
+            {
+                SelectedEmailSource = EmailSources.FirstOrDefault();
             }
 
             if (status is not null) StatusMessage = status;

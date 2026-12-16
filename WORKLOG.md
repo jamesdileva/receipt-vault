@@ -3,6 +3,46 @@
 Running log of sprints, decisions, and verification evidence. Newest first.
 Every sprint entry must include: date · goal · scope · test/verify evidence · commit.
 
+## 2026-12-15 — Sprint 5: Read-only IMAP sync ✅
+
+**Goal:** `Receipts` folder auto-files into the vault, server untouched, passwords only in Credential Manager.
+**Scope (in):** MailKit TLS 993 EXAMINE-only + LIST folder picker; `email_sources` + UID high-water
+polling (~5 min); subject preference filter (skip pure shipping notices); Credential Manager/DPAPI
+passwords; setup wizard with 2FA/app-password guidance; optional Thunderbird mbox polling.
+**Out:** multi-account sync beyond multiple saved sources (each source is one folder), IMAP IDLE push
+(polling shipped; IDLE can replace the timer later without protocol changes elsewhere).
+
+**Implemented:** Core `EmailSourceRecord`/`CredentialRecord`/`ImapConnectionSettings`/
+`ImapFetchedMessage`, `ICredentialStore`, `IImapMailClient`; store `email_sources` CRUD + per-message
+high-water advance (no migration — table existed since v1). Email project: `WindowsCredentialStore`
+(zero-dependency CredWrite/CredRead P/Invoke, generic credential, local-machine persist),
+`MailKitImapClient` (per-op connections, `FolderAccess.ReadOnly` = EXAMINE, `BODY.PEEK[]` fetches,
+plaintext = `SecureSocketOptions.None`), `ImapSyncService` (credential resolution, subject filter,
+temp `.eml` staging in `_imap_tmp`, pipeline callback, advance-after-every-message),
+`MboxPollService` (offset-tracked appends). UI: **Email sync tab** wizard (host/port/username/
+PasswordBox/folder combo, Test & list folders, Save w/ credential + identity-change UID reset,
+Sync now, Delete w/ credential removal; mbox path persisted in vault `settings.json` — paths only);
+60 s timer also syncs IMAP/mbox every ~5 ticks. Help tab wording updated from "next release" to live.
+
+**Test + Verify:**
+- `dotnet build -c Release` — **0 warnings**; `dotnet test` — **64/64 passed**: subject filter
+  (shipping skipped, shipped+invoice kept — caught overly broad "your order" strong-term, narrowed),
+  fake-IMAP sync (2 filed, shipped UID skipped, high-water=3, second sync empty, credential passed
+  to client), missing-credential guidance, mbox poll (2 → 0 → append→1), credential stores
+  (in-memory + live Windows Credential Manager round-trip/delete), source CRUD/high-water.
+- Protocol smoke (throwaway harness + local fake IMAP server that **rejects SELECT**): folders
+  `INBOX, Receipts` listed; sync 1 filed=2 lastUid=2; sync 2 filed=0. Server log proves
+  `EXAMINE Receipts`, `UID SEARCH ALL`, `UID FETCH … (BODY.PEEK[])`, **no SELECT ever**.
+  Harness also caught `subscribedOnly: true` returning no folders (now false) and StartTls-on-plaintext
+  (now None). Published app launch smoke clean. *Live Gmail verification*: enter your own app
+  password in the Email sync tab (Test → Save → Sync now) — never paste it anywhere else.
+- Security re-check (06): no password column/log statements; PasswordBox cleared after save;
+  EXAMINE-only verified on the wire; settings.json holds only the mbox path.
+
+**Commit:** `feat(email): …` *(hash filled in the follow-up docs commit — see git log)*
+
+---
+
 ## 2026-12-15 — Sprint 4: Email ingestion (.eml) + in-app Gmail help ✅
 
 **Goal:** Dropped `.eml` → filed documents (attachments as-is, HTML body as archived PDF). User also asked how Gmail works + tutorials in the app → help content shipped this sprint; relayed Sprint 8 Polish+Audit added to roadmap.

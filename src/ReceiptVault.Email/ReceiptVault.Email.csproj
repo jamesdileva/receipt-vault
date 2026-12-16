@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
+    <PackageReference Include="MailKit" Version="5.1.0" />
     <PackageReference Include="MimeKit" Version="5.1.0" />
   </ItemGroup>
 

@@ -343,6 +343,95 @@
                 </Grid>
             </TabItem>
 
+            <!-- Email sync (IMAP wizard + Thunderbird mbox) -->
+            <TabItem Header="Email sync">
+                <Grid Margin="4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="380" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <DockPanel Grid.Column="0">
+                        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" FontWeight="Bold" Text="Saved IMAP sources" />
+                        <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                            <TextBlock FontWeight="Bold" Text="Thunderbird (local mbox, no password)" />
+                            <TextBlock TextWrapping="Wrap" Foreground="DimGray" Margin="0,4,0,6"
+                                       Text="Path to your Thunderbird Receipts mbox file, e.g. %AppData%\Thunderbird\Profiles\…\ImapMail\imap.example.com\Receipts — the app polls it for new messages." />
+                            <TextBox Text="{Binding MboxPath, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6" />
+                            <Button Content="Poll mbox now" Command="{Binding PollMboxCommand}" HorizontalAlignment="Left" Padding="12,4" />
+                        </StackPanel>
+                        <ListBox ItemsSource="{Binding EmailSources}"
+                                 SelectedItem="{Binding SelectedEmailSource}"
+                                 DisplayMemberPath="DisplayText" />
+                    </DockPanel>
+
+                    <Border Grid.Column="2" BorderBrush="LightGray" BorderThickness="1" CornerRadius="4" Padding="12">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+                                <TextBlock FontSize="15" FontWeight="Bold" Text="IMAP connection — read-only (EXAMINE), one folder" />
+                                <TextBlock TextWrapping="Wrap" Margin="0,6,0,10" Foreground="DimGray"
+                                           Text="Use an app-specific password, not your account password (Help tab walks through Gmail/Outlook setup). The server is never marked read or modified. Leave the password blank when editing to keep the one stored in Windows Credential Manager." />
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="120" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Server" VerticalAlignment="Center" Margin="0,3" />
+                                    <TextBox Grid.Row="0" Grid.Column="1" Margin="0,3" Text="{Binding ImapHost, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="e.g. imap.gmail.com" />
+
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Port" VerticalAlignment="Center" Margin="0,3" />
+                                    <TextBox Grid.Row="1" Grid.Column="1" Margin="0,3" Text="{Binding ImapPortText, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="993 = SSL/TLS" />
+
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Username" VerticalAlignment="Center" Margin="0,3" />
+                                    <TextBox Grid.Row="2" Grid.Column="1" Margin="0,3" Text="{Binding ImapUsername, UpdateSourceTrigger=PropertyChanged}"
+                                             ToolTip="Full email address" />
+
+                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="App password" VerticalAlignment="Center" Margin="0,3" />
+                                    <PasswordBox Grid.Row="3" Grid.Column="1" Margin="0,3" x:Name="ImapPasswordBox"
+                                                 PasswordChanged="ImapPasswordBox_PasswordChanged"
+                                                 ToolTip="App-specific password — stored only in Windows Credential Manager, never in the vault database" />
+
+                                    <TextBlock Grid.Row="4" Grid.Column="0" Text="Folder" VerticalAlignment="Center" Margin="0,3" />
+                                    <ComboBox Grid.Row="4" Grid.Column="1" Margin="0,3" IsEditable="True"
+                                              ItemsSource="{Binding ImapFolders}" Text="{Binding ImapFolder, UpdateSourceTrigger=PropertyChanged}"
+                                              ToolTip="Usually Receipts (Gmail labels appear as folders)" />
+                                </Grid>
+
+                                <TextBlock Margin="120,8,0,0" Foreground="DimGray">
+                                    <Run Text="Last synced UID: " />
+                                    <Run Text="{Binding SelectedEmailSource.LastSyncedUid, Mode=OneWay}" />
+                                    <Run Text="   Last sync: " />
+                                    <Run Text="{Binding SelectedEmailSource.LastSyncedAt, Mode=OneWay, StringFormat=yyyy-MM-dd HH:mm}" />
+                                </TextBlock>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                    <Button Content="New source" Command="{Binding NewImapSourceCommand}" Padding="12,4" Margin="0,0,8,0" />
+                                    <Button Content="Test connection &amp; list folders" Command="{Binding TestImapFoldersCommand}" Padding="12,4" Margin="0,0,8,0" />
+                                    <Button Content="Save source" Click="SaveImapSource_Click" Padding="12,4" Margin="0,0,8,0" FontWeight="Bold" />
+                                    <Button Content="Sync now" Command="{Binding SyncSelectedImapCommand}" Padding="12,4" Margin="0,0,8,0" />
+                                    <Button Content="Delete" Command="{Binding DeleteImapSourceCommand}" Padding="12,4" Foreground="DarkRed" />
+                                </StackPanel>
+
+                                <TextBlock TextWrapping="Wrap" Margin="0,14,0,0" Foreground="DimGray"
+                                           Text="Syncs automatically about every 5 minutes for saved sources (and the mbox above if set). Shipping notices (subjects saying shipped/on its way without invoice/receipt terms) are skipped; everything else runs through the normal pipeline — attachments filed, HTML archived, AI enrichment queued, recurring matching included." />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                </Grid>
+            </TabItem>
+
             <!-- Help & email setup (in-app training) -->
             <TabItem Header="Help &amp; email setup">
                 <ScrollViewer Margin="4" VerticalScrollBarVisibility="Auto">
@@ -350,7 +439,7 @@
 
                         <TextBlock FontSize="18" FontWeight="Bold" Text="Getting receipts into Receipt Vault" />
                         <TextBlock FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0"
-                                   Text="Three ways in: (1) drop files — PDF, PNG/JPG, TXT or .eml — into the vault Inbox (Documents\ReceiptVault\Inbox) or drag them onto the app; (2) save an email as .eml and drop that in (works today, no password needed); (3) automatic IMAP sync from a single Receipts folder/label (setup below, arriving with IMAP sync). Everything is processed locally: attachments are filed as-is, HTML-only receipts are archived as a clean PDF, duplicates are detected by file hash and email Message-ID." />
+                                   Text="Three ways in: (1) drop files — PDF, PNG/JPG, TXT or .eml — into the vault Inbox (Documents\ReceiptVault\Inbox) or drag them onto the app; (2) save an email as .eml and drop that in (works today, no password needed); (3) automatic read-only IMAP sync from a single Receipts folder/label (Email sync tab). Everything is processed locally: attachments are filed as-is, HTML-only receipts are archived as a clean PDF, duplicates are detected by file hash and email Message-ID." />
 
                         <TextBlock FontSize="15" FontWeight="Bold" Margin="0,16,0,0" Text="Gmail today: save a message as .eml (no password stored)" />
                         <TextBlock FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"
@@ -372,11 +461,11 @@
                         <TextBlock FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"
                                    Text="IMAP: on personal Gmail accounts IMAP is on by default; you can check under Settings (gear) → See all settings → Forwarding and POP/IMAP. Work/School (Workspace) accounts may need the admin to enable IMAP and allow non-OAuth clients. Server: imap.gmail.com, port 993, SSL/TLS, username = your full Gmail address." />
                         <TextBlock FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0"
-                                   Text="App password: Google accounts require 2-Step Verification before app passwords exist (Google Account → Security → 2-Step Verification). Then visit myaccount.google.com/apppasswords, sign in again, name it Receipt Vault, and copy the 16-character password — treat it like a password; revoke it there any time. Accounts enrolled in Google Advanced Protection cannot use app passwords: use the .eml method instead. In the app's IMAP setup (next release) you will paste this app password once; it is stored only in Windows Credential Manager (DPAPI) — never in the vault database or a config file — and sync uses read-only EXAMINE so mail is never marked read or deleted." />
+                                   Text="App password: Google accounts require 2-Step Verification before app passwords exist (Google Account → Security → 2-Step Verification). Then visit myaccount.google.com/apppasswords, sign in again, name it Receipt Vault, and copy the 16-character password — treat it like a password; revoke it there any time. Accounts enrolled in Google Advanced Protection cannot use app passwords: use the .eml method instead. In the app's Email sync tab you paste this app password once; it is stored only in Windows Credential Manager — never in the vault database or a config file — and sync uses read-only EXAMINE so mail is never marked read or deleted. Use Test connection &amp; list folders first, pick Receipts, then Save and Sync now." />
 
                         <TextBlock FontSize="15" FontWeight="Bold" Margin="0,16,0,0" Text="Outlook &amp; other providers" />
                         <TextBlock FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"
-                                   Text="Outlook today: open the message → … → Save as (.eml on the web; File → Save As in desktop Outlook), then drop the .eml into the Inbox. Outlook .msg files are not parsed — save as .eml instead. Rules: Home → Rules → Create Rule, subject contains receipt/invoice → move to a folder named Receipts. IMAP (next release): server outlook.office365.com port 993; Microsoft accounts need 2-step verification + an app password from account security; some work accounts are OAuth-only (admin policy) — .eml always works. Yahoo/iCloud/Fastmail: use the provider's IMAP host/port and an app-specific password if offered (iCloud: appleid.apple.com → Sign-In and Security → App-Specific Passwords). Proton Mail: use the local Proton Mail Bridge IMAP. In every case the .eml drag-and-drop above needs no account setup at all." />
+                                   Text="Outlook today: open the message → … → Save as (.eml on the web; File → Save As in desktop Outlook), then drop the .eml into the Inbox. Outlook .msg files are not parsed — save as .eml instead. Rules: Home → Rules → Create Rule, subject contains receipt/invoice → move to a folder named Receipts. IMAP: server outlook.office365.com port 993 — use the Email sync tab; Microsoft accounts need 2-step verification + an app password from account security; some work accounts are OAuth-only (admin policy) — .eml always works. Yahoo/iCloud/Fastmail: use the provider's IMAP host/port and an app-specific password if offered (iCloud: appleid.apple.com → Sign-In and Security → App-Specific Passwords). Proton Mail: use the local Proton Mail Bridge IMAP. In every case the .eml drag-and-drop above needs no account setup at all." />
 
                         <TextBlock FontSize="15" FontWeight="Bold" Margin="0,16,0,0" Text="Tips &amp; troubleshooting" />
                         <TextBlock FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"

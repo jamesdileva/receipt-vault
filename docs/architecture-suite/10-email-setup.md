@@ -46,9 +46,9 @@ Tips:
   final invoice (Amazon split-shipment pitfall #8).
 - Add sender terms to limit noise, e.g. `from:(amazon.com OR steam.tv)`.
 - Over IMAP, Gmail labels appear as folders: `Receipts`, nested `Receipts/2026`, etc.
-  (Sprint 5's folder picker lists them via `LIST`; quoted names with spaces are handled.)
+  (The Email sync tab's folder picker lists them via `LIST`; quoted names with spaces are handled.)
 
-## Gmail automatic — IMAP + app password (for Sprint 5 sync)
+## Gmail automatic — IMAP + app password (Email sync tab)
 
 - **IMAP access:** personal Gmail has IMAP on by default (check: gear → **See all
   settings → Forwarding and POP/IMAP**). Workspace accounts may need the admin to
@@ -61,7 +61,9 @@ Tips:
   `Receipt Vault`, copy the 16-character password (spaces are cosmetic). Treat it like
   a password; revoke it on that page any time.
   Google Advanced Protection accounts **cannot** use app passwords → use .eml drops.
-- **In the app (Sprint 5):** paste the app password once into the connection wizard.
+- **In the app:** Email sync tab → enter server/username/app password →
+  **Test connection & list folders** → pick `Receipts` → **Save source** → **Sync now**.
+  Saved sources poll automatically about every 5 minutes.
   It is stored only in Windows Credential Manager / DPAPI — never in `vault.db` or a
   config file. Sync uses read-only **`EXAMINE`** on the single `Receipts` folder:
   mail is never marked read/unread or deleted server-side, and re-syncs fetch
@@ -73,7 +75,7 @@ Tips:
   (desktop) → drop into `Inbox`.
 - **Rule:** Home → Rules → Create Rule: subject contains `receipt`/`invoice` →
   move to folder `Receipts` (create it when prompted).
-- **IMAP (Sprint 5):** `outlook.office365.com:993`, full email address username.
+- **IMAP:** `outlook.office365.com:993`, full email address username (Email sync tab).
   Microsoft accounts need 2-step verification + an app password (account.microsoft.com
   → Security → Advanced security → App passwords, where offered). Many work accounts
   are OAuth-only by admin policy — .eml drops always work.
@@ -101,5 +103,5 @@ password (not your account password) → one folder only.
 | Reason in status bar / file in `Inbox\_failed` | Read the message — usually unparseable/corrupt; re-download and re-drop |
 | Same email filed again? | It shouldn't: Message-ID dedupe (`email_messages`). A re-drop reports *Duplicate* and the copy is removed from Inbox |
 | Ollama stopped | Receipts still file (OCR+regex); AI enrichment queues and drains within a minute of Ollama returning |
-| IMAP folder empty (Sprint 5+) | Filter must say **Also apply…** for backlog; exact label name; IMAP enabled (Workspace admin) |
+| IMAP folder empty | Filter must say **Also apply…** for backlog; exact label name; IMAP enabled (Workspace admin) |
 | App password rejected | Use the *app* password (not account password), 2-Step on, IMAP enabled, not Advanced Protection / OAuth-only Workspace |

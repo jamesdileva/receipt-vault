@@ -460,6 +460,124 @@ public sealed partial class SqliteDocumentStore(VaultPaths paths, ILogger<Sqlite
             ("$subject", (object?)subject ?? DBNull.Value));
     }
 
+    // ── IMAP sync sources (Sprint 5) ───────────────────────────────────────
+
+    public long InsertEmailSource(EmailSourceRecord source)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO email_sources
+                (account_label, imap_host, imap_port, username, folder_name, last_synced_uid, last_synced_at)
+            VALUES
+                ($label, $host, $port, $username, $folder, $uid, $syncedAt);
+            SELECT last_insert_rowid();
+            """;
+        AddEmailSourceParameters(cmd, source);
+        var id = (long)(cmd.ExecuteScalar() ?? 0L);
+        source.Id = id;
+        return id;
+    }
+
+    public void UpdateEmailSource(EmailSourceRecord source)
+    {
+        ExecuteNonQuery("""
+            UPDATE email_sources SET
+                account_label = $label, imap_host = $host, imap_port = $port,
+                username = $username, folder_name = $folder,
+                last_synced_uid = $uid, last_synced_at = $syncedAt
+            WHERE id = $id;
+            """,
+            ("$id", (object)source.Id),
+            ("$label", (object)source.AccountLabel),
+            ("$host", (object)source.ImapHost),
+            ("$port", (object)source.ImapPort),
+            ("$username", (object)source.Username),
+            ("$folder", (object)source.FolderName),
+            ("$uid", (object)source.LastSyncedUid),
+            ("$syncedAt", source.LastSyncedAt is { } t
+                ? (object)t.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)
+                : DBNull.Value));
+    }
+
+    public void DeleteEmailSource(long id)
+    {
+        ExecuteNonQuery("DELETE FROM email_sources WHERE id = $id;", ("$id", (object)id));
+    }
+
+    public IReadOnlyList<EmailSourceRecord> GetEmailSources()
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT * FROM email_sources ORDER BY id ASC;";
+        var sources = new List<EmailSourceRecord>();
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read()) sources.Add(ReadEmailSource(reader));
+        return sources;
+    }
+
+    public EmailSourceRecord? GetEmailSourceById(long id)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT * FROM email_sources WHERE id = $id LIMIT 1;";
+        cmd.Parameters.AddWithValue("$id", id);
+        using var reader = cmd.ExecuteReader();
+        return reader.Read() ? ReadEmailSource(reader) : null;
+    }
+
+    public void UpdateEmailSourceSync(long id, long lastSyncedUid)
+    {
+        ExecuteNonQuery("""
+            UPDATE email_sources
+            SET last_synced_uid = $uid,
+                last_synced_at = $syncedAt
+            WHERE id = $id;
+            """,
+            ("$id", (object)id),
+            ("$uid", (object)lastSyncedUid),
+            ("$syncedAt", (object)DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)));
+    }
+
+    private static void AddEmailSourceParameters(SqliteCommand cmd, EmailSourceRecord source)
+    {
+        cmd.Parameters.AddWithValue("$label", source.AccountLabel);
+        cmd.Parameters.AddWithValue("$host", source.ImapHost);
+        cmd.Parameters.AddWithValue("$port", source.ImapPort);
+        cmd.Parameters.AddWithValue("$username", source.Username);
+        cmd.Parameters.AddWithValue("$folder", source.FolderName);
+        cmd.Parameters.AddWithValue("$uid", source.LastSyncedUid);
+        cmd.Parameters.AddWithValue("$syncedAt", source.LastSyncedAt is { } t
+            ? t.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)
+            : DBNull.Value);
+    }
+
+    private static EmailSourceRecord ReadEmailSource(SqliteDataReader reader)
+    {
+        static string? GetString(SqliteDataReader r, string name)
+        {
+            var ordinal = r.GetOrdinal(name);
+            return r.IsDBNull(ordinal) ? null : r.GetString(ordinal);
+        }
+
+        var syncedText = GetString(reader, "last_synced_at");
+        return new EmailSourceRecord
+        {
+            Id = reader.GetInt64(reader.GetOrdinal("id")),
+            AccountLabel = GetString(reader, "account_label") ?? string.Empty,
+            ImapHost = GetString(reader, "imap_host") ?? string.Empty,
+            ImapPort = reader.GetInt32(reader.GetOrdinal("imap_port")),
+            Username = GetString(reader, "username") ?? string.Empty,
+            FolderName = GetString(reader, "folder_name") ?? string.Empty,
+            LastSyncedUid = reader.GetInt64(reader.GetOrdinal("last_synced_uid")),
+            LastSyncedAt = syncedText is not null &&
+                           DateTime.TryParseExact(syncedText, "yyyy-MM-dd HH:mm:ss",
+                               CultureInfo.InvariantCulture, DateTimeStyles.None, out var synced)
+                ? synced
+                : null,
+        };
+    }
+
     // ── Recurring items (Sprint 3) ─────────────────────────────────────────
 
     public long InsertRecurring(RecurringItem item)

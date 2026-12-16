@@ -80,19 +80,19 @@ blueprints preserved in `docs/blueprints/`, decisions: .NET 10 WPF single-file e
 - [x] Smoke: HTML receipt email archives as clean PDF, no external fetches in WebView2 events (real app smoke; tracker stripped pre-render + blocked at request layer, WORKLOG evidence)
 - [x] Commit `feat(email): …` pushed
 
-## Sprint 5 — Read-only IMAP sync
+## Sprint 5 — Read-only IMAP sync ✅
 
 **Goal:** `Receipts` mailbox folder auto-files into the vault, server untouched.
 **In scope:**
-- [ ] MailKit IMAP over TLS 993, **EXAMINE-only**, `LIST` folder picker (Gmail quirks, pitfall #6)
-- [ ] `email_sources` + `last_synced_uid` polling/IDLE; subject preference filter (pitfall #8)
-- [ ] App password → Windows Credential Manager/DPAPI only; setup wizard (2FA/app-password guidance, pitfall #7)
-- [ ] (Optional) Thunderbird `mbox` watcher — zero-credential Tier 3
+- [x] MailKit IMAP over TLS 993, **EXAMINE-only**, `LIST` folder picker (Gmail quirks, pitfall #6)
+- [x] `email_sources` + `last_synced_uid` polling/IDLE; subject preference filter (pitfall #8)
+- [x] App password → Windows Credential Manager/DPAPI only; setup wizard (2FA/app-password guidance, pitfall #7)
+- [x] (Optional) Thunderbird `mbox` watcher — zero-credential Tier 3
 **Out of scope:** multi-account/multi-folder sync.
 **Acceptance:**
-- [ ] Tests against fake IMAP/mailbox fixture; UID high-water + dedupe tests
-- [ ] Smoke on a real test mailbox: nothing marked read server-side; re-sync = 0 new
-- [ ] Commit `feat(email): …` pushed; security rules re-checked (`06-security-privacy.md`)
+- [x] Tests against fake IMAP/mailbox fixture; UID high-water + dedupe tests — 64/64 green
+- [x] Smoke over real IMAP protocol (local fake server that rejects `SELECT`): server log shows `EXAMINE` + `UID FETCH … BODY.PEEK`, sync 1 filed 2, sync 2 fetched 0. *Live Gmail check happens when the user enters their own app password in the wizard — never share it.*
+- [x] Commit `feat(email): …` pushed; security rules re-checked (`06-security-privacy.md`)
 
 ## Sprint 6 — Export, Grabber handoff & repo polish
 

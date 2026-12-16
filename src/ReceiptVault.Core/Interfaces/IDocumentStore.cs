@@ -78,4 +78,19 @@ public interface IDocumentStore
 
     /// <summary>Stamp a filed document with its email provenance (source type, Message-ID, subject).</summary>
     void UpdateEmailProvenance(long documentId, string sourceType, string? messageId, string? subject);
+
+    // ── Sprint 5: IMAP sync sources (passwords never stored here) ──────────
+
+    long InsertEmailSource(EmailSourceRecord source);
+
+    void UpdateEmailSource(EmailSourceRecord source);
+
+    void DeleteEmailSource(long id);
+
+    IReadOnlyList<EmailSourceRecord> GetEmailSources();
+
+    EmailSourceRecord? GetEmailSourceById(long id);
+
+    /// <summary>Advance the UID high-water mark + last-sync timestamp after processing a message.</summary>
+    void UpdateEmailSourceSync(long id, long lastSyncedUid);
 }

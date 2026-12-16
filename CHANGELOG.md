@@ -6,6 +6,12 @@ All notable changes to Receipt Vault. Format follows
 ## [Unreleased]
 
 ### Added
+- **Sprint 5 — Read-only IMAP sync:** MailKit client (EXAMINE-only, BODY.PEEK fetches, TLS 993),
+  `email_sources` CRUD with UID high-water mark advancing per message, shipping-notice subject
+  filter, app passwords stored only in Windows Credential Manager (CredWrite/CredRead, zero new
+  dependencies), Email sync tab wizard (Test & list folders incl. Gmail label quirks, Save, Sync
+  now, Delete; PasswordBox cleared after save), ~5-minute polling, Thunderbird mbox polling
+  (path persisted in vault `settings.json` — paths only, never secrets).
 - **Sprint 4 — Email ingestion (.eml):** new `ReceiptVault.Email` project (MimeKit parser,
   attachment filter skipping inline logos/`cid:` images, HtmlAgilityPack clean-text +
   forwarded-chain stripping), Message-ID dedupe via schema-v4 `email_messages`, attachments

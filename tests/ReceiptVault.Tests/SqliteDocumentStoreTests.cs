@@ -276,4 +276,35 @@ public sealed class SqliteDocumentStoreTests
         Assert.Equal("eml", stamped.SourceType);
         Assert.Equal("Receipt", stamped.EmailSubject);
     }
+
+    [Fact]
+    public void EmailSources_CrudAndHighWater()
+    {
+        using var vault = new TestVault();
+        var source = new ReceiptVault.Core.Models.EmailSourceRecord
+        {
+            AccountLabel = "me@example.com",
+            ImapHost = "imap.gmail.com",
+            ImapPort = 993,
+            Username = "me@example.com",
+            FolderName = "Receipts",
+        };
+        var id = vault.Store.InsertEmailSource(source);
+        Assert.True(id > 0);
+
+        vault.Store.UpdateEmailSourceSync(id, 42);
+        var fetched = vault.Store.GetEmailSourceById(id)!;
+        Assert.Equal(42, fetched.LastSyncedUid);
+        Assert.NotNull(fetched.LastSyncedAt);
+        Assert.Single(vault.Store.GetEmailSources());
+
+        fetched.FolderName = "Receipts/2026";
+        vault.Store.UpdateEmailSource(fetched);
+        Assert.Equal("Receipts/2026", vault.Store.GetEmailSourceById(id)!.FolderName);
+        Assert.Equal(42, vault.Store.GetEmailSourceById(id)!.LastSyncedUid); // preserved
+
+        vault.Store.DeleteEmailSource(id);
+        Assert.Null(vault.Store.GetEmailSourceById(id));
+        Assert.Empty(vault.Store.GetEmailSources());
+    }
 }
