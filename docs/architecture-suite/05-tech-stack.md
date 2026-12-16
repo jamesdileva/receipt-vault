@@ -46,6 +46,8 @@
 | 2026-12-15 | PdfPig extraction reconstructs lines from word bounding boxes (+ total-label lookbehind instead of `\b`) | Chromium-rendered PDFs collapse lines ("…42.50Total: $42.50") in raw Page.Text, breaking line regexes (Sprint 4 smoke) |
 | 2026-12-15 | IMAP via MailKit with `FolderAccess.ReadOnly` (EXAMINE) + `BODY.PEEK` fetches; passwords in Windows Credential Manager via zero-dependency `CredWrite`/`CredRead` P/Invoke | EXAMINE + PEEK double-guarantee the mailbox is never marked read; no new dependency for secret storage |
 | 2026-12-15 | UID high-water advances after every message (filed, duplicate, subject-skipped, or failed) | One poison/shipping message must not stall sync forever; Message-ID dedupe makes any re-read harmless |
+| 2026-12-15 | Double-charge guard = hash dedupe, then Vendor+Date+Total candidates split by receipt-text Jaccard similarity (≥0.85 quarantine to `_duplicates`, else file + `possible_duplicate` flag) | Same receipt in two forms must not double-count spend; two real same-day purchases must not be silently dropped |
+| 2026-12-15 | Grabber handoff is folder + `--add` CLI only (no IPC/socket) | Works beside a running instance, survives either app restarting, zero protocol to version |
 
 ## Dependency policy
 

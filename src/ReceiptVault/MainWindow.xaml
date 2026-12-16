@@ -60,6 +60,35 @@
                             <Run Text="Documents: " />
                             <Run Text="{Binding DocumentCount, Mode=OneWay}" FontWeight="Bold" />
                         </TextBlock>
+
+                        <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                            <TextBlock FontWeight="Bold" Text="Export (tax time)" />
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="58" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="From" VerticalAlignment="Center" Margin="0,2" />
+                                <TextBox Grid.Row="0" Grid.Column="1" Margin="0,2" Text="{Binding ExportFromText, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="YYYY-MM-DD or blank" />
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="To" VerticalAlignment="Center" Margin="0,2" />
+                                <TextBox Grid.Row="1" Grid.Column="1" Margin="0,2" Text="{Binding ExportToText, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="YYYY-MM-DD or blank" />
+                                <TextBlock Grid.Row="2" Grid.Column="0" Text="Category" VerticalAlignment="Center" Margin="0,2" />
+                                <ComboBox Grid.Row="2" Grid.Column="1" Margin="0,2"
+                                          ItemsSource="{Binding ExportCategoryOptions}" SelectedItem="{Binding ExportCategory}" />
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                <Button Content="Export CSV" Click="ExportCsv_Click" Padding="12,4" Margin="0,0,8,0" />
+                                <Button Content="Export ZIP" Click="ExportZip_Click" Padding="12,4" />
+                            </StackPanel>
+                        </StackPanel>
+
                         <ListBox ItemsSource="{Binding Documents}"
                                  SelectedItem="{Binding SelectedDocument}"
                                  DisplayMemberPath="DisplayText" />
@@ -466,6 +495,10 @@
                         <TextBlock FontSize="15" FontWeight="Bold" Margin="0,16,0,0" Text="Outlook &amp; other providers" />
                         <TextBlock FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"
                                    Text="Outlook today: open the message → … → Save as (.eml on the web; File → Save As in desktop Outlook), then drop the .eml into the Inbox. Outlook .msg files are not parsed — save as .eml instead. Rules: Home → Rules → Create Rule, subject contains receipt/invoice → move to a folder named Receipts. IMAP: server outlook.office365.com port 993 — use the Email sync tab; Microsoft accounts need 2-step verification + an app password from account security; some work accounts are OAuth-only (admin policy) — .eml always works. Yahoo/iCloud/Fastmail: use the provider's IMAP host/port and an app-specific password if offered (iCloud: appleid.apple.com → Sign-In and Security → App-Specific Passwords). Proton Mail: use the local Proton Mail Bridge IMAP. In every case the .eml drag-and-drop above needs no account setup at all." />
+
+                        <TextBlock FontSize="15" FontWeight="Bold" Margin="0,16,0,0" Text="Global OCR Grabber handoff" />
+                        <TextBlock FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="Send a cropped screenshot straight to the vault two ways: (1) save/export the crop into Documents\ReceiptVault\Inbox — the watched folder files it by OCR like any drop; or (2) run  ReceiptVault.exe --add &quot;C:\path\to\crop.png&quot;  (repeat --add for several files; optional --inbox &lt;dir&gt; for a custom inbox). The command copies the file in and exits immediately, so it is safe to wire to a Grabber button while the app is running — the crop appears in Documents after OCR. Nothing is uploaded anywhere." />
 
                         <TextBlock FontSize="15" FontWeight="Bold" Margin="0,16,0,0" Text="Tips &amp; troubleshooting" />
                         <TextBlock FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"

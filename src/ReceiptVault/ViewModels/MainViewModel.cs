@@ -79,6 +79,11 @@ public sealed partial class MainViewModel(
     [ObservableProperty] private string _imapFolder = "Receipts";
     [ObservableProperty] private string _mboxPath = string.Empty;
 
+    // Export filters (Sprint 6): blank dates/category = unbounded.
+    [ObservableProperty] private string _exportFromText = string.Empty;
+    [ObservableProperty] private string _exportToText = string.Empty;
+    [ObservableProperty] private string _exportCategory = string.Empty;
+
     public ObservableCollection<DocumentRecord> Documents { get; } = [];
     public ObservableCollection<DocumentRecord> ReviewDocuments { get; } = [];
     public ObservableCollection<DocumentRecord> Warranties { get; } = [];
@@ -86,6 +91,7 @@ public sealed partial class MainViewModel(
     public ObservableCollection<EmailSourceRecord> EmailSources { get; } = [];
     public ObservableCollection<string> ImapFolders { get; } = [];
     public string[] RecKindOptions => [RecurringItem.KindSubscription, RecurringItem.KindBill, RecurringItem.KindChore];
+    public string[] ExportCategoryOptions => ["", .. EnrichmentMerger.Categories];
 
     public string[] CategoryOptions => EnrichmentMerger.Categories;
     public string[] DocTypeOptions => EnrichmentMerger.DocTypes;
@@ -759,6 +765,85 @@ public sealed partial class MainViewModel(
         {
             logger.LogDebug(ex, "Could not save settings.json");
         }
+    }
+
+    // ── Export (Sprint 6) ──────────────────────────────────────────────────
+
+    private bool TryParseExportFilter(out DateOnly? from, out DateOnly? to, out string? category)
+    {
+        from = null;
+        to = null;
+        category = string.IsNullOrWhiteSpace(ExportCategory) ? null : ExportCategory;
+
+        if (!string.IsNullOrWhiteSpace(ExportFromText))
+        {
+            if (!DateOnly.TryParseExact(ExportFromText.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var f))
+            {
+                StatusMessage = "Export 'from' date must be YYYY-MM-DD (or blank)."; return false;
+            }
+            from = f;
+        }
+        if (!string.IsNullOrWhiteSpace(ExportToText))
+        {
+            if (!DateOnly.TryParseExact(ExportToText.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var t))
+            {
+                StatusMessage = "Export 'to' date must be YYYY-MM-DD (or blank)."; return false;
+            }
+            to = t;
+        }
+        if (from is { } fv && to is { } tv && fv > tv)
+        {
+            StatusMessage = "Export 'from' date is after 'to' date."; return false;
+        }
+        return true;
+    }
+
+    public async Task ExportCsvAsync(string destinationPath)
+    {
+        if (!TryParseExportFilter(out var from, out var to, out var category)) return;
+        IsBusy = true;
+        try
+        {
+            var docs = await Task.Run(() => store.GetDocumentsForExport(from, to, category));
+            var csv = ExportBuilder.BuildCsv(docs);
+            await File.WriteAllTextAsync(destinationPath, csv, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            StatusMessage = $"Exported {docs.Count} document(s) to CSV '{Path.GetFileName(destinationPath)}'.";
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "CSV export failed");
+            StatusMessage = $"CSV export failed: {ex.Message}";
+        }
+        finally { IsBusy = false; }
+    }
+
+    public async Task ExportZipAsync(string destinationPath)
+    {
+        if (!TryParseExportFilter(out var from, out var to, out var category)) return;
+        IsBusy = true;
+        try
+        {
+            var result = await Task.Run(() =>
+            {
+                var docs = store.GetDocumentsForExport(from, to, category);
+                var archive = ExportBuilder.BuildZip(docs, relativePath =>
+                {
+                    var absolute = paths.AbsolutePath(relativePath);
+                    return File.Exists(absolute) ? File.ReadAllBytes(absolute) : null;
+                });
+                return (archive, docs.Count);
+            });
+            await File.WriteAllBytesAsync(destinationPath, result.archive.ZipBytes);
+            StatusMessage =
+                $"Exported ZIP '{Path.GetFileName(destinationPath)}' — {result.archive.IncludedFiles} file(s) included, " +
+                $"{result.archive.MissingFiles} missing on disk, {result.Item2} record(s) in manifest.";
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "ZIP export failed");
+            StatusMessage = $"ZIP export failed: {ex.Message}";
+        }
+        finally { IsBusy = false; }
     }
 
     // ── Loading ────────────────────────────────────────────────────────────

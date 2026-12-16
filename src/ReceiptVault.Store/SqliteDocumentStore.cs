@@ -578,6 +578,41 @@ public sealed partial class SqliteDocumentStore(VaultPaths paths, ILogger<Sqlite
         };
     }
 
+    // ── Export + double-charge guard (Sprint 6) ────────────────────────────
+
+    public IReadOnlyList<DocumentRecord> GetDocumentsForExport(DateOnly? from, DateOnly? to, string? category)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        var clauses = new List<string>();
+        if (from is { } f) { clauses.Add("purchase_date >= $from"); cmd.Parameters.AddWithValue("$from", FormatDate(f)); }
+        if (to is { } t) { clauses.Add("purchase_date <= $to"); cmd.Parameters.AddWithValue("$to", FormatDate(t)); }
+        if (!string.IsNullOrWhiteSpace(category)) { clauses.Add("category = $category"); cmd.Parameters.AddWithValue("$category", category); }
+
+        cmd.CommandText = "SELECT * FROM documents" +
+            (clauses.Count > 0 ? " WHERE " + string.Join(" AND ", clauses) : string.Empty) +
+            " ORDER BY purchase_date ASC, id ASC;";
+        return ReadAll(cmd);
+    }
+
+    public IReadOnlyList<DocumentRecord> GetByVendorDateTotal(string vendor, DateOnly purchaseDate, decimal total)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT * FROM documents
+            WHERE vendor = $vendor COLLATE NOCASE
+              AND purchase_date = $date
+              AND total_amount IS NOT NULL
+              AND ABS(total_amount - $total) < 0.01
+            ORDER BY id ASC;
+            """;
+        cmd.Parameters.AddWithValue("$vendor", vendor);
+        cmd.Parameters.AddWithValue("$date", FormatDate(purchaseDate));
+        cmd.Parameters.AddWithValue("$total", (double)total);
+        return ReadAll(cmd);
+    }
+
     // ── Recurring items (Sprint 3) ─────────────────────────────────────────
 
     public long InsertRecurring(RecurringItem item)

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Architecture suite & roadmap
+    url: https://github.com/jamesdileva/receipt-vault/blob/main/docs/architecture-suite/README.md
+    about: Design docs, sprint roadmap, and the email setup guide.

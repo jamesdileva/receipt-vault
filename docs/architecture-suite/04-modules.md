@@ -59,8 +59,11 @@ Pipeline per message (from `docs/blueprints/email-imap-receipt-ingestion-module.
 
 Also filter split-shipment noise: prefer `Order confirmation`/`Invoice`/`Final Details` over `Shipped` subjects; flag same `Vendor+Date` for confirmation.
 
-## M8 · OCR Grabber integration (Sprint 6)
+## M8 · OCR Grabber integration (Sprint 6) ✅
 
 "Send to Receipt Vault" from the Global OCR Grabber: crop an on-screen order
 confirmation → file directly, skipping print-to-PDF. Handoff = watched Inbox
 folder (simplest, most robust) or a named-pipe/socket if the grabber is ours to change.
+**Implemented:** both folder drop and `ReceiptVault.exe --add <file> [--add …] [--inbox <dir>]`
+CLI (shared `InboxHandoff.CopyToInbox`, collision-safe, exits 0 — safe beside a running
+instance). The Help tab documents wiring a Grabber button to either form.

@@ -29,6 +29,39 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // OCR Grabber handoff: `ReceiptVault.exe --add <file> [--add <file>…] [--inbox <dir>]`
+        // copies files into the watched Inbox and exits — safe alongside a running instance.
+        if (e.Args.Any(a => a.Equals("--help", StringComparison.OrdinalIgnoreCase) || a.Equals("-h", StringComparison.OrdinalIgnoreCase)))
+        {
+            MessageBox.Show(
+                "Usage:\n  ReceiptVault.exe                      open the app\n" +
+                "  ReceiptVault.exe --add <file>               copy a receipt file into the vault Inbox\n" +
+                "  ReceiptVault.exe --add <file> --inbox <dir> copy into a custom inbox folder",
+                "Receipt Vault", MessageBoxButton.OK, MessageBoxImage.Information);
+            Shutdown(0);
+            return;
+        }
+
+        var defaultInbox = new VaultPaths().InboxDir;
+        if (ReceiptVault.Core.Services.InboxHandoff.TryParseAddArgs(e.Args, defaultInbox, out var handoffFiles, out var handoffInbox))
+        {
+            try
+            {
+                if (handoffFiles.Count == 0)
+                    throw new ArgumentException("Usage: ReceiptVault.exe --add <file> [--add <file>…] [--inbox <dir>]");
+                foreach (var file in handoffFiles)
+                    ReceiptVault.Core.Services.InboxHandoff.CopyToInbox(file, handoffInbox);
+                Shutdown(0);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Could not add file(s) to the vault Inbox:\n{ex.Message}",
+                    "Receipt Vault", MessageBoxButton.OK, MessageBoxImage.Error);
+                Shutdown(2);
+            }
+            return;
+        }
+
         var logDir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "ReceiptVault", "logs");

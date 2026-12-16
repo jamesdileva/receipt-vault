@@ -31,6 +31,10 @@ internal sealed class WindowsOcrExtractor : ITextExtractor
         var bitmap = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
 
         var result = await engine.RecognizeAsync(bitmap).AsTask(cancellationToken);
-        return result.Text;
+        // result.Text flattens lines into one space-joined string, which breaks
+        // line-based vendor heuristics — preserve the OCR line breaks explicitly.
+        return result.Lines.Count > 0
+            ? string.Join("\n", result.Lines.Select(line => line.Text))
+            : result.Text;
     }
 }

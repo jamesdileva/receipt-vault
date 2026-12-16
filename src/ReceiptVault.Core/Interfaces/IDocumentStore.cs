@@ -93,4 +93,12 @@ public interface IDocumentStore
 
     /// <summary>Advance the UID high-water mark + last-sync timestamp after processing a message.</summary>
     void UpdateEmailSourceSync(long id, long lastSyncedUid);
+
+    // ── Sprint 6: export + double-charge guard ─────────────────────────────
+
+    /// <summary>Documents for export, optionally bounded by inclusive date range and/or exact category.</summary>
+    IReadOnlyList<DocumentRecord> GetDocumentsForExport(DateOnly? from, DateOnly? to, string? category);
+
+    /// <summary>Same vendor + purchase date + total (within a cent) — double-charge candidates.</summary>
+    IReadOnlyList<DocumentRecord> GetByVendorDateTotal(string vendor, DateOnly purchaseDate, decimal total);
 }

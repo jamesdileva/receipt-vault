@@ -6,6 +6,13 @@ All notable changes to Receipt Vault. Format follows
 ## [Unreleased]
 
 ### Added
+- **Sprint 6 — Export, Grabber handoff & repo polish:** CSV/ZIP-bundle export filtered by
+  date range + category (manifest CSV inside the ZIP, missing files reported), double-charge
+  guard (Vendor+Date+Total + receipt-text similarity: same receipt → `_duplicates` quarantine,
+  different purchase → filed flagged `possible_duplicate`), OCR Grabber handoff via watched
+  Inbox or `ReceiptVault.exe --add <file>` CLI (Help tab documents both), Windows OCR line
+  preservation fix, GitHub issue/PR templates + area labels + `main` branch protection
+  (required CI check, force-push/delete off).
 - **Sprint 5 — Read-only IMAP sync:** MailKit client (EXAMINE-only, BODY.PEEK fetches, TLS 993),
   `email_sources` CRUD with UID high-water mark advancing per message, shipping-notice subject
   filter, app passwords stored only in Windows Credential Manager (CredWrite/CredRead, zero new

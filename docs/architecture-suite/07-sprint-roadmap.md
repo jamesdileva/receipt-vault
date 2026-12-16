@@ -94,18 +94,18 @@ blueprints preserved in `docs/blueprints/`, decisions: .NET 10 WPF single-file e
 - [x] Smoke over real IMAP protocol (local fake server that rejects `SELECT`): server log shows `EXAMINE` + `UID FETCH … BODY.PEEK`, sync 1 filed 2, sync 2 fetched 0. *Live Gmail check happens when the user enters their own app password in the wizard — never share it.*
 - [x] Commit `feat(email): …` pushed; security rules re-checked (`06-security-privacy.md`)
 
-## Sprint 6 — Export, Grabber handoff & repo polish
+## Sprint 6 — Export, Grabber handoff & repo polish ✅
 
 **Goal:** Tax-time export, OCR Grabber integration, OSS hygiene.
 **In scope:**
-- [ ] CSV / ZIP-bundle export by date range + category
-- [ ] "Send to Receipt Vault" from Global OCR Grabber (Inbox handoff; revisit scope per `09-risks`)
-- [ ] Duplicate double-charge guard polish (Vendor+Date+Total heuristics)
-- [ ] GitHub hygiene: issue/PR templates, branch protection on `main`, labels
+- [x] CSV / ZIP-bundle export by date range + category
+- [x] "Send to Receipt Vault" from Global OCR Grabber (Inbox handoff; revisit scope per `09-risks`)
+- [x] Duplicate double-charge guard polish (Vendor+Date+Total heuristics)
+- [x] GitHub hygiene: issue/PR templates, branch protection on `main`, labels
 **Acceptance:**
-- [ ] Export round-trip test (synthetic vault → CSV rows match)
-- [ ] Smoke: grabber screenshot → filed document
-- [ ] Commit `feat(export): …` pushed
+- [x] Export round-trip test (synthetic vault → CSV rows match)
+- [x] Smoke: grabber screenshot → filed document (`ReceiptVault.exe --add` while app running)
+- [x] Commit `feat(export): …` pushed
 
 ## Sprint 7 — Single-file exe release (V1.0)
 

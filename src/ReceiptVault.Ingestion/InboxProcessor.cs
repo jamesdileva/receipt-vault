@@ -87,6 +87,34 @@ public sealed class InboxProcessor(
 
         var fields = RegexFieldExtractor.Extract(extracted.Text);
         var date = fields.PurchaseDate ?? DateOnly.FromDateTime(File.GetLastWriteTime(path));
+
+        // Reliability markers for the enrichment merger: a missing regex date/total
+        // means the stored value is a fallback (file date / null), not a regex match.
+        var initialFlags = new List<string>();
+        if (fields.PurchaseDate is null) initialFlags.Add("date_missing");
+        if (fields.TotalAmount is null) initialFlags.Add("total_missing");
+
+        // Sprint 6 double-charge guard: same Vendor+Date+Total as an existing document.
+        // Near-identical receipt text = same receipt in another form → quarantine the copy.
+        // Different line items = plausibly a separate purchase → file it, flagged for review.
+        if (fields.PurchaseDate is not null && fields.TotalAmount is { } totalForGuard)
+        {
+            var candidates = store.GetByVendorDateTotal(fields.Vendor, date, totalForGuard);
+            var sameReceipt = candidates.FirstOrDefault(c =>
+                DuplicateHeuristic.IsSameReceiptText(c.RawOcrText, extracted.Text));
+            if (sameReceipt is not null)
+            {
+                var dest = MoveToDuplicates(path);
+                logger.LogWarning(
+                    "Possible duplicate charge ({Vendor} {Date} {Total}); quarantined copy to {Dest}",
+                    fields.Vendor, date, totalForGuard, Path.GetFileName(dest));
+                return new IngestionResult(IngestionStatus.Duplicate, path,
+                    $"Possible duplicate charge — same vendor/date/total and receipt text as {sameReceipt.RelativePath}; " +
+                    $"copy moved to Inbox\\_duplicates\\{Path.GetFileName(dest)}");
+            }
+            if (candidates.Count > 0)
+                initialFlags.Add("possible_duplicate");
+        }
         var extension = Path.GetExtension(path);
         var fileName = Renamer.BuildFileName(date, fields.Vendor, fields.ItemsSummary, fields.TotalAmount, extension);
 
@@ -94,12 +122,6 @@ public sealed class InboxProcessor(
         Directory.CreateDirectory(archiveDir);
         var target = ResolveCollision(Path.Combine(archiveDir, fileName), extension);
         fileName = Path.GetFileName(target);
-
-        // Reliability markers for the enrichment merger: a missing regex date/total
-        // means the stored value is a fallback (file date / null), not a regex match.
-        var initialFlags = new List<string>();
-        if (fields.PurchaseDate is null) initialFlags.Add("date_missing");
-        if (fields.TotalAmount is null) initialFlags.Add("total_missing");
 
         var record = new DocumentRecord
         {
@@ -192,6 +214,14 @@ public sealed class InboxProcessor(
             }
         }
         return false;
+    }
+
+    private string MoveToDuplicates(string path)
+    {
+        Directory.CreateDirectory(paths.DuplicatesDir);
+        var dest = ResolveCollision(Path.Combine(paths.DuplicatesDir, Path.GetFileName(path)), Path.GetExtension(path));
+        File.Move(path, dest);
+        return dest;
     }
 
     private string MoveToFailed(string path)

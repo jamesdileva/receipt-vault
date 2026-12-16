@@ -1,5 +1,6 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
+using Microsoft.Win32;
 using ReceiptVault.ViewModels;
 
 namespace ReceiptVault;
@@ -21,6 +22,32 @@ public partial class MainWindow : Window
     {
         if (sender is PasswordBox box)
             _viewModel.ImapPassword = box.Password;
+    }
+
+    private async void ExportCsv_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "Export receipts to CSV",
+            Filter = "CSV files (*.csv)|*.csv",
+            FileName = $"receiptvault-export-{DateTime.Now:yyyyMMdd}.csv",
+            InitialDirectory = _viewModel.VaultPathDisplay,
+        };
+        if (dialog.ShowDialog() == true)
+            await _viewModel.ExportCsvAsync(dialog.FileName);
+    }
+
+    private async void ExportZip_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "Export receipts ZIP bundle",
+            Filter = "ZIP archives (*.zip)|*.zip",
+            FileName = $"receiptvault-export-{DateTime.Now:yyyyMMdd}.zip",
+            InitialDirectory = _viewModel.VaultPathDisplay,
+        };
+        if (dialog.ShowDialog() == true)
+            await _viewModel.ExportZipAsync(dialog.FileName);
     }
 
     private async void SaveImapSource_Click(object sender, RoutedEventArgs e)

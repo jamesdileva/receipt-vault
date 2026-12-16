@@ -3,6 +3,41 @@
 Running log of sprints, decisions, and verification evidence. Newest first.
 Every sprint entry must include: date · goal · scope · test/verify evidence · commit.
 
+## 2026-12-15 — Sprint 6: Export, Grabber handoff & repo polish ✅
+
+**Goal:** Tax-time export, Grabber integration, double-charge guard, OSS hygiene.
+**Scope (in):** CSV/ZIP export by date+category; Inbox-handoff Grabber integration;
+Vendor+Date+Total duplicate heuristics; issue/PR templates, labels, branch protection.
+**Out:** named-pipe/socket IPC (folder+CLI chosen instead), new export formats beyond CSV/ZIP.
+
+**Implemented:** Core `ExportBuilder` (RFC4180 CSV escaping; ZIP = vault-relative files +
+`export-manifest.csv`, missing files counted), store `GetDocumentsForExport` +
+`GetByVendorDateTotal`; `DuplicateHeuristic` (token Jaccard ≥0.85) wired into ingestion —
+same Vendor+Date+Total+text ⇒ copy quarantined to `Inbox\_duplicates` as Duplicate, metadata-only
+match ⇒ filed with `possible_duplicate` flag. UI: Export panel on Documents tab (from/to/category
+filters, SaveFileDialog CSV/ZIP via code-behind). Grabber: `ReceiptVault.exe --add <file>… [--inbox <dir>]`
+CLI (`InboxHandoff` copier, exit 0 — safe beside a running instance; `--help` usage) + Help-tab section.
+Windows OCR now joins `result.Lines` (flattened `.Text` broke vendor detection — smoke-caught).
+Hygiene: bug/feature issue templates + config, PR template with definition-of-done checklist,
+`area:*` labels, `main` protection = required `build` CI check (strict), force-push/delete off,
+admins not enforced (direct sprint pushes preserved).
+
+**Test + Verify:**
+- `dotnet build -c Release` — **0 warnings**; `dotnet test` — **70/70 passed**: CSV escaping,
+  store filter + CSV/ZIP round-trip (manifest, missing-file count), heuristic units, processor
+  guard (same-receipt-different-bytes → `_duplicates` + count stays 1; different items →
+  filed + `possible_duplicate`), handoff copier (collision suffix, already-in-inbox, missing file)
+  + `--add` arg parsing.
+- Smoke (published exe): app running → second process `ReceiptVault.exe --add ocr-receipt.png`
+  exited 0 → screenshot filed by OCR (`ACME PARTS STORE`, $42.50) after the Lines fix
+  (first smoke run: filed but vendor=Unknown from flattened OCR text — fixed + re-smoked).
+  Smoke vault deleted. No existing Gmail/IMAP state touched.
+- Hygiene verified live: `gh label list` shows area labels; protection API returns contexts=[build].
+
+**Commit:** `feat(export): …` *(hash filled in the follow-up docs commit — see git log)*
+
+---
+
 ## 2026-12-15 — Sprint 5: Read-only IMAP sync ✅
 
 **Goal:** `Receipts` folder auto-files into the vault, server untouched, passwords only in Credential Manager.

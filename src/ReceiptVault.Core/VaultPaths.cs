@@ -17,6 +17,7 @@ public sealed class VaultPaths
     public string Root { get; }
     public string InboxDir => Path.Combine(Root, "Inbox");
     public string FailedDir => Path.Combine(InboxDir, "_failed");
+    public string DuplicatesDir => Path.Combine(InboxDir, "_duplicates");
     public string DatabasePath => Path.Combine(Root, "vault.db");
 
     /// <summary>Directory a document dated <paramref name="date"/> is filed into: <c>YYYY\MM</c>.</summary>
@@ -34,5 +35,6 @@ public sealed class VaultPaths
         Directory.CreateDirectory(Root);
         Directory.CreateDirectory(InboxDir);
         Directory.CreateDirectory(FailedDir);
+        Directory.CreateDirectory(DuplicatesDir);
     }
 }
