@@ -34,7 +34,7 @@ admins not enforced (direct sprint pushes preserved).
   Smoke vault deleted. No existing Gmail/IMAP state touched.
 - Hygiene verified live: `gh label list` shows area labels; protection API returns contexts=[build].
 
-**Commit:** `feat(export): …` *(hash filled in the follow-up docs commit — see git log)*
+**Commit:** `ff20185` `feat(export): CSV/ZIP tax export, double-charge guard, OCR Grabber --add handoff and repo hygiene (Sprint 6)` — pushed to `main` (this hash-fill is the follow-up docs commit).
 
 ---
 
