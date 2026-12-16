@@ -39,7 +39,7 @@ Sync now, Delete w/ credential removal; mbox path persisted in vault `settings.j
 - Security re-check (06): no password column/log statements; PasswordBox cleared after save;
   EXAMINE-only verified on the wire; settings.json holds only the mbox path.
 
-**Commit:** `feat(email): …` *(hash filled in the follow-up docs commit — see git log)*
+**Commit:** `ae28fe6` `feat(email): read-only IMAP sync (EXAMINE), Credential Manager passwords, folder-picker wizard and Thunderbird mbox polling (Sprint 5)` — pushed to `main` (this hash-fill is the follow-up docs commit).
 
 ---
 
