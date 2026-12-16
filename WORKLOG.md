@@ -34,7 +34,7 @@ branch protection (Sprint 6/7, at first release) · versioned DB migrations +
 `vault.db` backup-before-upgrade (Sprint 1) · structured logging with redaction (Sprint 1) ·
 synthetic-only test fixtures + secrets scan habit (Sprint 1 test project).
 
-**Commit:** *(hash added after push — see `git log`)*
+**Commit:** `acccb0f` — pushed to `main` on https://github.com/jamesdileva/receipt-vault (this hash-fill is the follow-up docs commit).
 
 ---
 
