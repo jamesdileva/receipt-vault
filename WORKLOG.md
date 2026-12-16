@@ -15,7 +15,7 @@ Every sprint entry must include: date · goal · scope · test/verify evidence �
 - **Regression — PASS:** build 0 warnings (as errors), **73/73 tests**, clean-room published-exe smoke in one session: Inbox txt filed → Grabber CLI PNG filed by OCR → subscription txt enriched by real Ollama → recurring item auto-created → `.eml` attachment filed with provenance (4 docs, 1 recurring, 1 email row); dark-mode launch clean. (First regression attempt ran the stale Sprint 7 binary due to a Help-XAML typo — an unclosed TextBlock caught by the publish build — fixed and re-run.)
 - **Follow-ups filed (out of scope):** #1 IMAP IDLE push instead of polling, #2 code-signing the exe, #3 OAuth2 IMAP for Workspace/Advanced Protection.
 
-**Commit:** `chore(polish): …` *(hash filled in the follow-up docs commit — see git log)*
+**Commit:** `4706761` `chore(polish): audit fixes, warnings-as-errors, CI actions v5, dark mode and empty states (Sprint 8)` — pushed to `main` (this hash-fill is the follow-up docs commit). Post-sprint at user request: local folder renamed `global-ocr-table-grabber-blueprint` → `receipt-vault` (local-only, no repo change).
 
 ---
 
