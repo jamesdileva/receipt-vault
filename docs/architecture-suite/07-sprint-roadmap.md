@@ -19,22 +19,22 @@ blueprints preserved in `docs/blueprints/`, decisions: .NET 10 WPF single-file e
 - [x] Public GitHub repo `jamesdileva/receipt-vault` created, initial commit pushed
 - [x] `WORKLOG.md` Sprint 0 entry with evidence
 
-## Sprint 1 — Core Vault (no AI/email yet)
+## Sprint 1 — Core Vault (no AI/email yet) ✅
 
 **Goal:** Drop a PDF/PNG in `Inbox` → text extracted → filed, renamed, searchable in a WPF shell.
 **In scope:**
-- [ ] Scaffold `ReceiptVault.sln` (`net10.0-windows`): WPF app + Core/Ingestion/Extraction/Store + xUnit tests; lock real build/test commands in `AGENTS.md`
-- [ ] SQLite store: `documents`, FTS5, `PRAGMA user_version` migration #1, backup-before-upgrade hook
-- [ ] Inbox watcher: ~500 ms debounce + exclusive-read retry (pitfall #3), SHA-256 dedupe
-- [ ] Extraction: PdfPig native text → `Windows.Media.Ocr` fallback; regex date/total/vendor candidates
-- [ ] Auto-rename/move to `Documents\ReceiptVault\YYYY\MM\YYYY-MM-DD_Vendor_Item_Amount.ext`
-- [ ] WPF shell: Inbox status, Documents list, FTS5 search box; redacted Serilog file logging
-- [ ] GitHub Actions CI: restore → build Release → test (08-testing-qa.md)
+- [x] Scaffold `ReceiptVault.sln` (`net10.0-windows`): WPF app + Core/Ingestion/Extraction/Store + xUnit tests; lock real build/test commands in `AGENTS.md`
+- [x] SQLite store: `documents`, FTS5, `PRAGMA user_version` migration #1, backup-before-upgrade hook
+- [x] Inbox watcher: ~500 ms debounce + exclusive-read retry (pitfall #3), SHA-256 dedupe
+- [x] Extraction: PdfPig native text → `Windows.Media.Ocr` fallback; regex date/total/vendor candidates
+- [x] Auto-rename/move to `Documents\ReceiptVault\YYYY\MM\YYYY-MM-DD_Vendor_Item_Amount.ext`
+- [x] WPF shell: Inbox status, Documents list, FTS5 search box; redacted Serilog file logging
+- [x] GitHub Actions CI: restore → build Release → test (08-testing-qa.md)
 **Out of scope:** LLM enrichment, Review Card refinements, email, recurring.
 **Acceptance:**
-- [ ] `dotnet build -c Release` + `dotnet test` green (synthetic fixtures)
-- [ ] Manual smoke: browser-locked PDF, duplicate drop, PNG screenshot, line-item search (WORKLOG evidence)
-- [ ] Commit `feat(core): …` pushed; WORKLOG + this file ticked
+- [x] `dotnet build -c Release` + `dotnet test` green (synthetic fixtures) — 0 warnings, 19/19 tests
+- [x] Manual smoke: browser-locked PDF, duplicate drop, PNG screenshot, line-item search (WORKLOG evidence)
+- [x] Commit `feat(core): …` pushed; WORKLOG + this file ticked
 
 ## Sprint 2 — Local AI structuring + Review Card
 

@@ -6,7 +6,7 @@ Drop any receipt PDF, screenshot, invoice, warranty card, or emailed receipt int
 
 Zero cloud accounts. Zero bank-linking. Your files stay as plain PDFs/PNGs in ordinary Windows folders — never trapped in a database blob.
 
-> **Status:** Architecture phase — no application code yet. See the [sprint roadmap](docs/architecture-suite/07-sprint-roadmap.md) for the phased plan (Core Vault → Local AI → Recurring → Email/IMAP → single-file `.exe`).
+> **Status:** Sprint 1 (Core Vault) implemented — watched inbox, PDF/OCR extraction, auto-rename, SQLite FTS5 search, WPF shell. Next: Sprint 2 (local Ollama AI + Review Card). See the [sprint roadmap](docs/architecture-suite/07-sprint-roadmap.md).
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-success.svg)
 
@@ -59,17 +59,18 @@ Full detail: [architecture suite](docs/architecture-suite/) — overview, archit
 - [.NET 10 SDK](https://dotnet.microsoft.com/download) (build only — released `.exe` is self-contained)
 - [Ollama](https://ollama.com) running locally — **optional**; the vault still indexes everything without it
 
-## Build & run (planned — Sprint 1)
+## Build & run
 
 ```powershell
 dotnet restore
 dotnet build -c Release
 dotnet test
 dotnet publish src/ReceiptVault -c Release -r win-x64 --self-contained -p:PublishSingleFile=true
-# → single ReceiptVault.exe (no installer, no runtime prerequisite)
+# → ReceiptVault.exe (self-contained; no installer, plus a few WPF/SQLite native DLLs beside it)
 ```
 
-Exact commands are locked in `AGENTS.md` once the solution is scaffolded (Sprint 1).
+Drop receipt files (PDF/PNG/JPG/TXT) into `%UserProfile%\Documents\ReceiptVault\Inbox\`;
+the app files them renamed into `YYYY\MM\` and indexes them for full-text search.
 
 ## Sprint workflow
 

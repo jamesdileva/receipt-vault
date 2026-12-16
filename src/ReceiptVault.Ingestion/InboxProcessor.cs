@@ -1,0 +1,163 @@
+using Microsoft.Extensions.Logging;
+using ReceiptVault.Core;
+using ReceiptVault.Core.Interfaces;
+using ReceiptVault.Core.Models;
+using ReceiptVault.Core.Services;
+
+namespace ReceiptVault.Ingestion;
+
+/// <summary>
+/// The ingestion pipeline for one inbox file: exclusive-read retry → SHA-256 dedupe →
+/// text extraction → regex fields → clean rename into <c>YYYY\MM\</c> → SQLite + FTS5.
+/// One bad file never blocks the rest: failures are quarantined to <c>Inbox\_failed\</c>.
+/// Serialised internally so concurrent watcher events can't race the DB or file moves.
+/// (LLM enrichment + Review Card land in Sprint 2; email in Sprints 4–5.)
+/// </summary>
+public sealed class InboxProcessor(
+    VaultPaths paths,
+    IDocumentStore store,
+    ITextExtractionService extraction,
+    ILogger<InboxProcessor> logger) : IDisposable
+{
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
+    public bool IsSupported(string path) => extraction.Supports(path);
+
+    public async Task<IngestionResult> ProcessAsync(string path, CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            return await ProcessCoreAsync(path, cancellationToken);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task<IngestionResult> ProcessCoreAsync(string path, CancellationToken cancellationToken)
+    {
+        if (!File.Exists(path))
+            return new IngestionResult(IngestionStatus.Failed, path, "File no longer exists.");
+
+        if (!extraction.Supports(path))
+            return new IngestionResult(IngestionStatus.Failed, path, $"Unsupported file type: {Path.GetExtension(path)}");
+
+        // Browsers lock files mid-save: FileSystemWatcher fires before writing finishes.
+        if (!await WaitForExclusiveReadAsync(path, cancellationToken))
+        {
+            logger.LogWarning("File still locked after retries, leaving in inbox: {File}", Path.GetFileName(path));
+            return new IngestionResult(IngestionStatus.Failed, path, "File is locked by another process; will retry on next scan.");
+        }
+
+        string hash;
+        try { hash = FileHasher.ComputeFileHash(path); }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not hash {File}", Path.GetFileName(path));
+            return new IngestionResult(IngestionStatus.Failed, path, "Could not read file for hashing.");
+        }
+
+        var existing = store.GetByHash(hash);
+        if (existing is not null)
+        {
+            logger.LogInformation("Duplicate dropped: {File} already filed as {Path}", Path.GetFileName(path), existing.RelativePath);
+            return new IngestionResult(IngestionStatus.Duplicate, path,
+                $"Duplicate — already filed as {existing.RelativePath}");
+        }
+
+        var extracted = await extraction.ExtractAsync(path, cancellationToken);
+        if (string.IsNullOrWhiteSpace(extracted.Text))
+        {
+            var dest = MoveToFailed(path);
+            logger.LogWarning("No extractable text ({Method}); quarantined {File} to {Dest}",
+                extracted.Method, Path.GetFileName(path), Path.GetFileName(dest));
+            return new IngestionResult(IngestionStatus.Failed, path,
+                $"No extractable text — moved to Inbox\\_failed\\{Path.GetFileName(dest)}");
+        }
+
+        var fields = RegexFieldExtractor.Extract(extracted.Text);
+        var date = fields.PurchaseDate ?? DateOnly.FromDateTime(File.GetLastWriteTime(path));
+        var extension = Path.GetExtension(path);
+        var fileName = Renamer.BuildFileName(date, fields.Vendor, fields.ItemsSummary, fields.TotalAmount, extension);
+
+        var archiveDir = paths.ArchiveDir(date);
+        Directory.CreateDirectory(archiveDir);
+        var target = ResolveCollision(Path.Combine(archiveDir, fileName), extension);
+        fileName = Path.GetFileName(target);
+
+        var record = new DocumentRecord
+        {
+            FileHash = hash,
+            RelativePath = VaultPaths.RelativeArchivePath(date, fileName),
+            Vendor = fields.Vendor,
+            PurchaseDate = date,
+            TotalAmount = fields.TotalAmount,
+            Currency = fields.Currency,
+            Category = "Other",
+            DocType = "receipt",
+            ItemsSummary = fields.ItemsSummary,
+            RawOcrText = extracted.Text,
+            NeedsReview = true,
+            SourceType = "file",
+        };
+
+        File.Move(path, target);
+        try
+        {
+            store.Insert(record);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "DB insert failed for {File}; moving it back to inbox", fileName);
+            try { File.Move(target, path); } catch (IOException) { /* leave filed copy; surfaced below */ }
+            return new IngestionResult(IngestionStatus.Failed, path, $"Database error: {ex.Message}");
+        }
+
+        logger.LogInformation("Filed {File} ({Method}, vendor={Vendor}, total={Total})",
+            fileName, extracted.Method, record.Vendor, record.TotalAmount);
+        return new IngestionResult(IngestionStatus.Filed, path, $"Filed as {record.RelativePath}", record);
+    }
+
+    /// <summary>Retry until the file can be opened for reading (~5 s total), then give up.</summary>
+    private static async Task<bool> WaitForExclusiveReadAsync(string path, CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < 25; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                using var probe = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                await Task.Delay(200, cancellationToken);
+            }
+        }
+        return false;
+    }
+
+    private string MoveToFailed(string path)
+    {
+        Directory.CreateDirectory(paths.FailedDir);
+        var dest = ResolveCollision(Path.Combine(paths.FailedDir, Path.GetFileName(path)), Path.GetExtension(path));
+        File.Move(path, dest);
+        return dest;
+    }
+
+    private static string ResolveCollision(string targetPath, string extension)
+    {
+        if (!File.Exists(targetPath)) return targetPath;
+        var dir = Path.GetDirectoryName(targetPath)!;
+        var stem = Path.GetFileNameWithoutExtension(targetPath);
+        for (var i = 2; ; i++)
+        {
+            var candidate = Path.Combine(dir, $"{stem}-{i}{extension}");
+            if (!File.Exists(candidate)) return candidate;
+        }
+    }
+
+    public void Dispose() => _gate.Dispose();
+}

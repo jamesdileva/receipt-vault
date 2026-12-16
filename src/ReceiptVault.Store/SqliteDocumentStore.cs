@@ -1,0 +1,313 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Logging;
+using ReceiptVault.Core;
+using ReceiptVault.Core.Interfaces;
+using ReceiptVault.Core.Models;
+
+namespace ReceiptVault.Store;
+
+/// <summary>
+/// SQLite store (metadata + extracted text only — never file blobs).
+/// Schema is versioned via <c>PRAGMA user_version</c>; a <c>vault.db.bak-*</c> backup
+/// is taken before any upgrade. See docs/architecture-suite/03-data-model.md.
+/// </summary>
+public sealed partial class SqliteDocumentStore(VaultPaths paths, ILogger<SqliteDocumentStore> logger) : IDocumentStore
+{
+    public const int LatestVersion = 1;
+
+    private const string SchemaV1 = """
+        CREATE TABLE IF NOT EXISTS documents (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            file_hash TEXT UNIQUE NOT NULL,
+            relative_path TEXT NOT NULL,
+            vendor TEXT NOT NULL,
+            purchase_date TEXT NOT NULL,
+            total_amount REAL,
+            currency TEXT DEFAULT 'USD',
+            category TEXT,
+            doc_type TEXT,
+            warranty_expires TEXT,
+            return_expires TEXT,
+            items_summary TEXT,
+            raw_ocr_text TEXT,
+            needs_review INTEGER DEFAULT 1,
+            source_type TEXT DEFAULT 'file',
+            email_message_id TEXT UNIQUE,
+            email_subject TEXT,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE VIRTUAL TABLE IF NOT EXISTS documents_fts USING fts5(
+            vendor, items_summary, raw_ocr_text, content='documents', content_rowid='id'
+        );
+        CREATE TABLE IF NOT EXISTS recurring_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            vendor TEXT,
+            kind TEXT NOT NULL,
+            amount REAL,
+            cadence_days INTEGER NOT NULL,
+            next_due_date TEXT NOT NULL,
+            auto_renew INTEGER DEFAULT 1,
+            notes TEXT
+        );
+        CREATE TABLE IF NOT EXISTS email_sources (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            account_label TEXT NOT NULL,
+            imap_host TEXT NOT NULL,
+            imap_port INTEGER DEFAULT 993,
+            username TEXT NOT NULL,
+            folder_name TEXT NOT NULL,
+            last_synced_uid INTEGER DEFAULT 0,
+            last_synced_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS enrichment_queue (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            document_id INTEGER NOT NULL REFERENCES documents(id),
+            status TEXT NOT NULL DEFAULT 'pending',
+            attempts INTEGER DEFAULT 0,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        """;
+
+    public void Initialize()
+    {
+        paths.EnsureCreated();
+        var existed = File.Exists(paths.DatabasePath) && new FileInfo(paths.DatabasePath).Length > 0;
+
+        using var conn = OpenConnection();
+        var version = GetUserVersion(conn);
+        if (version > LatestVersion)
+            throw new InvalidOperationException(
+                $"vault.db schema version {version} is newer than this app supports ({LatestVersion}).");
+
+        if (version >= LatestVersion) return;
+
+        if (existed)
+        {
+            var backup = paths.DatabasePath + ".bak-" +
+                         DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+            File.Copy(paths.DatabasePath, backup, overwrite: false);
+            logger.LogInformation("Backed up vault.db to {Backup} before migration from v{Version}", Path.GetFileName(backup), version);
+        }
+
+        using var tx = conn.BeginTransaction();
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText = SchemaV1;
+            cmd.ExecuteNonQuery();
+        }
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText = $"PRAGMA user_version = {LatestVersion};";
+            cmd.ExecuteNonQuery();
+        }
+        tx.Commit();
+        logger.LogInformation("Initialized vault.db at schema v{Version}", LatestVersion);
+    }
+
+    public DocumentRecord? GetByHash(string fileHash)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT * FROM documents WHERE file_hash = $hash LIMIT 1;";
+        cmd.Parameters.AddWithValue("$hash", fileHash);
+        using var reader = cmd.ExecuteReader();
+        return reader.Read() ? ReadDocument(reader) : null;
+    }
+
+    public long Insert(DocumentRecord document)
+    {
+        using var conn = OpenConnection();
+        using var tx = conn.BeginTransaction();
+
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText = """
+                INSERT INTO documents
+                    (file_hash, relative_path, vendor, purchase_date, total_amount, currency,
+                     category, doc_type, warranty_expires, return_expires, items_summary,
+                     raw_ocr_text, needs_review, source_type, email_message_id, email_subject)
+                VALUES
+                    ($hash, $path, $vendor, $date, $total, $currency,
+                     $category, $docType, $warranty, $returnBy, $summary,
+                     $raw, $review, $source, $emailId, $emailSubject);
+                """;
+            cmd.Parameters.AddWithValue("$hash", document.FileHash);
+            cmd.Parameters.AddWithValue("$path", document.RelativePath);
+            cmd.Parameters.AddWithValue("$vendor", document.Vendor);
+            cmd.Parameters.AddWithValue("$date", document.PurchaseDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            cmd.Parameters.AddWithValue("$total", document.TotalAmount is { } t ? (object)(double)t : DBNull.Value);
+            cmd.Parameters.AddWithValue("$currency", document.Currency);
+            cmd.Parameters.AddWithValue("$category", (object?)document.Category ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$docType", (object?)document.DocType ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$warranty", document.WarrantyExpires is { } w ? w.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : DBNull.Value);
+            cmd.Parameters.AddWithValue("$returnBy", document.ReturnExpires is { } r ? r.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : DBNull.Value);
+            cmd.Parameters.AddWithValue("$summary", (object?)document.ItemsSummary ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$raw", document.RawOcrText);
+            cmd.Parameters.AddWithValue("$review", document.NeedsReview ? 1 : 0);
+            cmd.Parameters.AddWithValue("$source", document.SourceType);
+            cmd.Parameters.AddWithValue("$emailId", (object?)document.EmailMessageId ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$emailSubject", (object?)document.EmailSubject ?? DBNull.Value);
+            cmd.ExecuteNonQuery();
+        }
+
+        long id;
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText = "SELECT last_insert_rowid();";
+            id = (long)(cmd.ExecuteScalar() ?? 0L);
+        }
+
+        using (var cmd = conn.CreateCommand())
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText = """
+                INSERT INTO documents_fts (rowid, vendor, items_summary, raw_ocr_text)
+                VALUES ($id, $vendor, $summary, $raw);
+                """;
+            cmd.Parameters.AddWithValue("$id", id);
+            cmd.Parameters.AddWithValue("$vendor", document.Vendor);
+            cmd.Parameters.AddWithValue("$summary", (object?)document.ItemsSummary ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$raw", document.RawOcrText);
+            cmd.ExecuteNonQuery();
+        }
+
+        tx.Commit();
+        document.Id = id;
+        return id;
+    }
+
+    public IReadOnlyList<DocumentRecord> GetAll(int limit = 500)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT * FROM documents ORDER BY purchase_date DESC, id DESC LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$limit", limit);
+        return ReadAll(cmd);
+    }
+
+    public IReadOnlyList<DocumentRecord> Search(string query, int limit = 500)
+    {
+        var tokens = TokenRegex().Matches(query ?? string.Empty)
+            .Select(m => m.Value).Where(t => t.Length > 0).ToArray();
+        if (tokens.Length == 0) return GetAll(limit);
+
+        var match = string.Join(" AND ", tokens.Select(t => $"\"{t.Replace("\"", "\"\"")}\""));
+
+        try
+        {
+            using var conn = OpenConnection();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                SELECT d.* FROM documents d
+                JOIN documents_fts f ON f.rowid = d.id
+                WHERE documents_fts MATCH $match
+                ORDER BY d.purchase_date DESC, d.id DESC
+                LIMIT $limit;
+                """;
+            cmd.Parameters.AddWithValue("$match", match);
+            cmd.Parameters.AddWithValue("$limit", limit);
+            return ReadAll(cmd);
+        }
+        catch (SqliteException ex)
+        {
+            logger.LogDebug(ex, "FTS5 search failed for query; falling back to LIKE");
+            return SearchLike(query ?? string.Empty, limit);
+        }
+    }
+
+    private IReadOnlyList<DocumentRecord> SearchLike(string query, int limit)
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT * FROM documents
+            WHERE vendor LIKE $q OR items_summary LIKE $q OR raw_ocr_text LIKE $q
+            ORDER BY purchase_date DESC, id DESC LIMIT $limit;
+            """;
+        cmd.Parameters.AddWithValue("$q", $"%{query}%");
+        cmd.Parameters.AddWithValue("$limit", limit);
+        return ReadAll(cmd);
+    }
+
+    public int Count()
+    {
+        using var conn = OpenConnection();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(*) FROM documents;";
+        return Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+    }
+
+    private SqliteConnection OpenConnection()
+    {
+        var conn = new SqliteConnection($"Data Source={paths.DatabasePath};Mode=ReadWriteCreate;Foreign Keys=True");
+        conn.Open();
+        return conn;
+    }
+
+    private static int GetUserVersion(SqliteConnection conn)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "PRAGMA user_version;";
+        return Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+    }
+
+    private static List<DocumentRecord> ReadAll(SqliteCommand cmd)
+    {
+        var results = new List<DocumentRecord>();
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read()) results.Add(ReadDocument(reader));
+        return results;
+    }
+
+    private static DocumentRecord ReadDocument(SqliteDataReader reader)
+    {
+        static string? GetString(SqliteDataReader r, string name) =>
+            r.IsDBNull(r.GetOrdinal(name)) ? null : r.GetString(r.GetOrdinal(name));
+
+        static DateOnly? GetDate(SqliteDataReader r, string name)
+        {
+            var s = GetString(r, name);
+            return s is not null && DateOnly.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+        }
+
+        var createdText = GetString(reader, "created_at");
+        var totalOrdinal = reader.GetOrdinal("total_amount");
+
+        return new DocumentRecord
+        {
+            Id = reader.GetInt64(reader.GetOrdinal("id")),
+            FileHash = GetString(reader, "file_hash") ?? string.Empty,
+            RelativePath = GetString(reader, "relative_path") ?? string.Empty,
+            Vendor = GetString(reader, "vendor") ?? string.Empty,
+            PurchaseDate = GetDate(reader, "purchase_date") ?? DateOnly.MinValue,
+            TotalAmount = reader.IsDBNull(totalOrdinal) ? null : (decimal)reader.GetDouble(totalOrdinal),
+            Currency = GetString(reader, "currency") ?? "USD",
+            Category = GetString(reader, "category"),
+            DocType = GetString(reader, "doc_type"),
+            WarrantyExpires = GetDate(reader, "warranty_expires"),
+            ReturnExpires = GetDate(reader, "return_expires"),
+            ItemsSummary = GetString(reader, "items_summary"),
+            RawOcrText = GetString(reader, "raw_ocr_text") ?? string.Empty,
+            NeedsReview = reader.GetInt32(reader.GetOrdinal("needs_review")) != 0,
+            SourceType = GetString(reader, "source_type") ?? "file",
+            EmailMessageId = GetString(reader, "email_message_id"),
+            EmailSubject = GetString(reader, "email_subject"),
+            CreatedAt = createdText is not null &&
+                        DateTime.TryParseExact(createdText, "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var created)
+                ? created
+                : DateTime.MinValue,
+        };
+    }
+
+    [GeneratedRegex(@"[\p{L}\p{N}]+")]
+    private static partial Regex TokenRegex();
+}

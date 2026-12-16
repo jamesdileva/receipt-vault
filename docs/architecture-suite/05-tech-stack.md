@@ -33,6 +33,9 @@
 | 2026-12-15 | Files on disk, metadata in SQLite — never blobs | Portability; `vault.db` stays small; user keeps their PDFs |
 | 2026-12-15 | IMAP `EXAMINE` read-only, single `Receipts` folder, DPAPI/Credential Manager passwords | Never mutates the mailbox; no plaintext secrets |
 | 2026-12-15 | SQLite migrations keyed on `PRAGMA user_version` + backup before upgrade | No silent data loss across versions |
+| 2026-12-15 | Windows projects use platform-versioned TFM `net10.0-windows10.0.26100.0` | Plain `net10.0-windows` library gets no WinRT projections (`Windows.Media.Ocr` unavailable); versioned TFM enables them |
+| 2026-12-15 | `Ingestion` depends on `Core` interfaces only; the WPF app composes Store/Extraction | Avoids net10.0 → net10.0-windows reference incompatibility; pipeline stays testable headless |
+| 2026-12-15 | PdfPig pinned to `1.7.0-custom-5` | Current published build compatible with net10.0 (1.6.0 restores as incompatible) |
 
 ## Dependency policy
 

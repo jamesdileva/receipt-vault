@@ -28,8 +28,10 @@ dotnet test                      # unit/integration tests (synthetic fixtures on
 dotnet publish src/ReceiptVault -c Release -r win-x64 --self-contained -p:PublishSingleFile=true
 ```
 
-Until the solution exists these will fail — that is expected in the docs-only phase;
-Sprint 1 scaffolds `ReceiptVault.sln` and locks the real paths here.
+Solution `ReceiptVault.sln` (Sprint 1, locked): `src/ReceiptVault` (WPF app),
+`src/ReceiptVault.Core`, `src/ReceiptVault.Store`, `src/ReceiptVault.Extraction`,
+`src/ReceiptVault.Ingestion`, `tests/ReceiptVault.Tests`. Windows projects target
+`net10.0-windows10.0.26100.0` (platform-versioned TFM enables WinRT projections in libraries).
 
 ## Architecture invariants (do not break)
 

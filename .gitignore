@@ -22,9 +22,10 @@ coverage.xml
 
 # ── PRIVATE DATA — never commit receipts or the vault itself ─────────────
 # User vault data (Documents\ReceiptVault) must never enter this repo.
-ReceiptVault/
-Vault/
-Inbox/
+# Root-anchored (leading /) so they can't swallow src/ReceiptVault/ etc.
+/ReceiptVault/
+/Vault/
+/Inbox/
 vault.db
 vault.db-*
 *.db
@@ -66,8 +67,9 @@ Desktop.ini
 .DS_Store
 
 # ── Ollama / local AI cache ──────────────────────────────────────────────
-ollama/
-models/
+# Root-anchored so `models/` can't swallow src/**/Models/ (case-insensitive FS).
+/ollama/
+/models/
 *.gguf
 
 # ── Misc ─────────────────────────────────────────────────────────────────
