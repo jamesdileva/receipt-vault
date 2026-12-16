@@ -1,0 +1,13 @@
+# Normalise text to LF in repo, CRLF on Windows checkout
+* text=auto eol=lf
+
+# Docs/images
+*.png binary
+*.jpg binary
+*.pdf binary
+*.gguf binary
+
+# Windows / .NET keep CRLF-friendly tooling happy where needed
+*.cs text eol=lf
+*.xaml text eol=lf
+*.md text eol=lf

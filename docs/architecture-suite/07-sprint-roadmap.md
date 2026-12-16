@@ -1,0 +1,126 @@
+# 07 — Sprint Roadmap
+
+**Working agreement (every sprint): Plan + Scope → Implement → Test + Verify → Commit + Push.**
+No sprint starts without its scope stated here; no sprint closes without green
+build/tests, a manual smoke check, a `WORKLOG.md` entry, and a pushed commit.
+Rules: [`AGENTS.md`](../../AGENTS.md). V1 scope = **Core Vault + Ollama AI + Email/IMAP**,
+phased so every sprint ships something testable.
+
+---
+
+## Sprint 0 — Repo + architecture suite ✅
+
+**Goal:** Project skeleton docs; public repo exists; sprints planned.
+**In scope:** architecture suite 01–09, README/AGENTS/WORKLOG/.gitignore/LICENSE/CHANGELOG,
+blueprints preserved in `docs/blueprints/`, decisions: .NET 10 WPF single-file exe, MIT, `receipt-vault`.
+**Out of scope:** any application code, solution scaffold.
+**Acceptance:**
+- [x] Suite + root docs written and internally consistent
+- [x] Public GitHub repo `jamesdileva/receipt-vault` created, initial commit pushed
+- [x] `WORKLOG.md` Sprint 0 entry with evidence
+
+## Sprint 1 — Core Vault (no AI/email yet)
+
+**Goal:** Drop a PDF/PNG in `Inbox` → text extracted → filed, renamed, searchable in a WPF shell.
+**In scope:**
+- [ ] Scaffold `ReceiptVault.sln` (`net10.0-windows`): WPF app + Core/Ingestion/Extraction/Store + xUnit tests; lock real build/test commands in `AGENTS.md`
+- [ ] SQLite store: `documents`, FTS5, `PRAGMA user_version` migration #1, backup-before-upgrade hook
+- [ ] Inbox watcher: ~500 ms debounce + exclusive-read retry (pitfall #3), SHA-256 dedupe
+- [ ] Extraction: PdfPig native text → `Windows.Media.Ocr` fallback; regex date/total/vendor candidates
+- [ ] Auto-rename/move to `Documents\ReceiptVault\YYYY\MM\YYYY-MM-DD_Vendor_Item_Amount.ext`
+- [ ] WPF shell: Inbox status, Documents list, FTS5 search box; redacted Serilog file logging
+- [ ] GitHub Actions CI: restore → build Release → test (08-testing-qa.md)
+**Out of scope:** LLM enrichment, Review Card refinements, email, recurring.
+**Acceptance:**
+- [ ] `dotnet build -c Release` + `dotnet test` green (synthetic fixtures)
+- [ ] Manual smoke: browser-locked PDF, duplicate drop, PNG screenshot, line-item search (WORKLOG evidence)
+- [ ] Commit `feat(core): …` pushed; WORKLOG + this file ticked
+
+## Sprint 2 — Local AI structuring + Review Card
+
+**Goal:** Ollama JSON extraction enriches every document; uncertain fields need human confirm.
+**In scope:**
+- [ ] Ollama client (`localhost:11434/api/generate`, `format:"json"`, strict schema prompt: vendor/date/total/currency/category/doc_type/billing_cycle/warranty_months/items_summary)
+- [ ] Page1+last-page truncation (~3k chars); full text stays in FTS5 (pitfall #2)
+- [ ] Regex cross-check of LLM totals/dates; offline → `enrichment_queue`, drains when Ollama returns
+- [ ] Review/Confirm Card UI (amber = uncertain/mismatched)
+- [ ] Warranty (+12mo default) & return (+30d default) dates computed; Active Warranties tab
+**Out of scope:** recurring matching, email.
+**Acceptance:**
+- [ ] Tests: mocked Ollama JSON → field mapping + mismatch flagging; Ollama-down queue test
+- [ ] Smoke: kill Ollama mid-drop → file still filed; restart → enriched
+- [ ] Commit `feat(ai): …` pushed
+
+## Sprint 3 — Recurring bills, subscriptions & chores
+
+**Goal:** Upcoming timeline with price-hike detection and repeat-chore reminders.
+**In scope:**
+- [ ] `recurring_items` CRUD + manual entry (rent, internet, gym — no receipt needed)
+- [ ] Auto-match new invoice by vendor → cycle Paid; amount delta → price-hike flag
+- [ ] Chores on same engine (HVAC 90d, oil 6mo, PC clean 6mo, trial-cancel countdowns)
+- [ ] Upcoming & Recurring view (due soon / overdue)
+**Out of scope:** email auto-match (comes free once Sprints 4–5 file mail into the same pipeline).
+**Acceptance:**
+- [ ] Tests: cadence/next-due math, vendor match, price-hike flag
+- [ ] Smoke: second Spotify invoice at $12.99 flags the hike
+- [ ] Commit `feat(recurring): …` pushed
+
+## Sprint 4 — Email ingestion (.eml zero-config)
+
+**Goal:** Dropped `.eml` files become vault documents — attachments filed, HTML bodies archived as PDFs.
+**In scope:**
+- [ ] MimeKit parse in Inbox pipeline: dedupe by `email_message_id` first
+- [ ] Attachments ≥ threshold → standard pipeline (skip inline logos/`cid:` images, pitfall #5)
+- [ ] HTML-only → HtmlAgilityPack clean text (strip style/script/trackers, forwarded-chain cleaner) → LLM path
+- [ ] WebView2 `PrintToPdfAsync` visual archive; external-request block (tracking pixels, pitfall #9)
+**Out of scope:** live IMAP sync (Sprint 5).
+**Acceptance:**
+- [ ] Tests: synthetic `.eml` fixtures (PDF-attachment + HTML-only); logo-filter test
+- [ ] Smoke: HTML receipt email archives as clean PDF, no external fetches in WebView2 events
+- [ ] Commit `feat(email): …` pushed
+
+## Sprint 5 — Read-only IMAP sync
+
+**Goal:** `Receipts` mailbox folder auto-files into the vault, server untouched.
+**In scope:**
+- [ ] MailKit IMAP over TLS 993, **EXAMINE-only**, `LIST` folder picker (Gmail quirks, pitfall #6)
+- [ ] `email_sources` + `last_synced_uid` polling/IDLE; subject preference filter (pitfall #8)
+- [ ] App password → Windows Credential Manager/DPAPI only; setup wizard (2FA/app-password guidance, pitfall #7)
+- [ ] (Optional) Thunderbird `mbox` watcher — zero-credential Tier 3
+**Out of scope:** multi-account/multi-folder sync.
+**Acceptance:**
+- [ ] Tests against fake IMAP/mailbox fixture; UID high-water + dedupe tests
+- [ ] Smoke on a real test mailbox: nothing marked read server-side; re-sync = 0 new
+- [ ] Commit `feat(email): …` pushed; security rules re-checked (`06-security-privacy.md`)
+
+## Sprint 6 — Export, Grabber handoff & repo polish
+
+**Goal:** Tax-time export, OCR Grabber integration, OSS hygiene.
+**In scope:**
+- [ ] CSV / ZIP-bundle export by date range + category
+- [ ] "Send to Receipt Vault" from Global OCR Grabber (Inbox handoff; revisit scope per `09-risks`)
+- [ ] Duplicate double-charge guard polish (Vendor+Date+Total heuristics)
+- [ ] GitHub hygiene: issue/PR templates, branch protection on `main`, labels
+**Acceptance:**
+- [ ] Export round-trip test (synthetic vault → CSV rows match)
+- [ ] Smoke: grabber screenshot → filed document
+- [ ] Commit `feat(export): …` pushed
+
+## Sprint 7 — Single-file exe release (V1.0)
+
+**Goal:** One `ReceiptVault.exe` anyone can run.
+**In scope:**
+- [ ] `dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true`; size/startup sanity
+- [ ] First-run wizard (vault folder picker, optional Ollama detect, optional IMAP)
+- [ ] Clean-machine smoke (no SDK installed), migration-upgrade smoke on a Sprint 1 vault
+- [ ] README build/run sections finalised; CHANGELOG `[1.0.0]`; tag `v1.0.0`, GitHub release with the exe
+**Acceptance:**
+- [ ] All `08-testing-qa.md` smoke items pass on the published exe
+- [ ] Commit `chore(release): v1.0.0` pushed; WORKLOG closed out
+
+---
+
+## Sprint template (copy for future sprints)
+
+### Sprint N — <name>
+**Goal:** **In scope:** - [ ] … **Out of scope:** … **Acceptance:** - [ ] build+test green - [ ] smoke evidence in WORKLOG - [ ] pushed commit
