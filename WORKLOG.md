@@ -33,7 +33,7 @@ Open matched receipt, Delete (confirm).
   amount $12.99, next due 2027-02-13, **`review_flags=price_increase`**, needs_review=1,
   queue done×2. Smoke vault deleted afterwards.
 
-**Commit:** `feat(recurring): …` *(hash filled in the follow-up docs commit — see git log)*
+**Commit:** `8679396` `feat(recurring): auto-match subscription invoices, price-hike flags, chores and Upcoming timeline (Sprint 3)` — pushed to `main` (this hash-fill is the follow-up docs commit).
 
 ---
 
